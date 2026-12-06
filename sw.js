@@ -1,6 +1,6 @@
 /* Service worker : fonctionnement hors ligne.
    Stratégie : on sert le cache tout de suite et on le met à jour en arrière-plan. */
-const V = 'mes-tirs-v25';
+const V = 'mes-tirs-v26';
 const KEEP = 'mes-tirs-lourds-v1'; /* moteur vocal + modèle téléchargés : conservés d'une version à l'autre */
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 

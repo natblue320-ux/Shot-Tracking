@@ -1204,7 +1204,7 @@ body::before{will-change:transform;transform:translateZ(0)}
 <script>
 'use strict';
 /* ========== Utilitaires ========== */
-const APP_VER=25;
+const APP_VER=26;
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const isoOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -2047,6 +2047,7 @@ function viewObj(){
 
 /* ========== Feuilles (modales) ========== */
 function sheetHTML(o){
+  if(o.k==='sched'||o.k==='sitem')return scSheet(o);
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
@@ -2140,6 +2141,151 @@ function renderSheets(){
 const openSheet=o=>{ui.sheets.push(o);renderSheets()};
 const closeSheet=()=>{const o=ui.sheets.pop();if(o&&o.k==='vtest')vtStop();refresh()};
 
+/* ========== Emploi du temps (cours + entraînements) : les créneaux météo évitent ces horaires ========== */
+const SC_DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const scId=()=>'s'+Math.random().toString(36).slice(2,9);
+const hm=t=>{const a=String(t||'0:0').split(':');return (+a[0]||0)*60+(+a[1]||0)};
+const fm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const fh=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
+function scDefault(){
+  const c=(d,s,e,t,x)=>({id:scId(),d,k:'c',s,e,t,x});
+  return {mc:20,me:45,dur:60,off:{c:[],e:[]},items:[
+    c(1,'08:58','09:53','Espagnol LV2','Chaib S. · salle 208'),c(1,'10:10','12:03','Gestion et finance','Sylla M. · salle 208'),
+    c(1,'13:00','15:07','Philosophie','Deniau G. · salle 102'),c(1,'15:10','17:03','Management, sciences de gestion et numériques','Sylla M. · salle 202'),
+    c(2,'08:58','09:53','Mathématiques','Valade L. · salle 125'),c(2,'10:10','12:03','Éducation physique et sportive','Maigre-Touchet O.'),
+    c(2,'13:00','15:07','Droit et économie','Saillet C. · salle 120'),
+    c(3,'08:00','08:55','Management, sciences de gestion et numériques','Sylla M. · salle 202'),c(3,'10:10','11:05','Mathématiques','Valade L. · salle 123'),
+    c(3,'11:08','12:03','Anglais LV1','Briand E. · salle 111'),
+    c(4,'08:00','08:55','Histoire-géo / Enseignement moral et civique (1 semaine sur 2)','Dupuis C. · salle 208'),c(4,'08:58','09:53','Mathématiques','Valade L. · salle 120'),
+    c(4,'10:10','12:03','Droit et économie','Saillet C. · salle 106'),c(4,'12:05','12:57','Accompagnement personnalisé','Saillet C. · salle 109'),
+    c(4,'13:58','15:07','Histoire-géographie','Dupuis C. · salle 208'),c(4,'15:10','16:05','Espagnol LV2','Chaib S. · salle 233'),
+    c(4,'16:08','17:03','Anglais LV1','Briand E., Jarno S. · salle 117'),
+    c(5,'08:00','08:55','Management, sciences de gestion et numériques','Sylla M. · salle 108'),c(5,'10:10','12:03','Droit et économie','Saillet C. · salle 106'),
+    c(5,'13:00','15:07','Gestion et finance','Sylla M. · salle 108'),
+    {id:scId(),d:3,k:'e',s:'19:30',e:'21:00',dep:'18:50',t:'Entraînement'},
+    {id:scId(),d:4,k:'e',s:'19:00',e:'20:30',dep:'18:30',t:'Entraînement'}
+  ]};
+}
+const SC=(()=>{
+  let o=null;
+  try{const c=JSON.parse(localStorage.getItem('mt_sched')||'null');
+    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
+  const fresh=!o;if(fresh)o=scDefault();
+  const n=new Date(),p=x=>String(x).padStart(2,'0'),today=n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
+  o.off.c=o.off.c.filter(d=>d>=today);o.off.e=o.off.e.filter(d=>d>=today);
+  if(fresh)try{localStorage.setItem('mt_sched',JSON.stringify(o))}catch(e){}
+  return o;
+})();
+const scSave=()=>{try{localStorage.setItem('mt_sched',JSON.stringify(SC))}catch(e){}};
+const scWd=day=>{const a=day.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).getDay()||7};
+
+/* Plages occupées d'un jour (en minutes depuis minuit), marges comprises. */
+function scBusy(day){
+  const wd=scWd(day),out=[];
+  for(const it of SC.items){
+    if(it.d!==wd)continue;
+    if(it.k==='c'){if(SC.off.c.includes(day))continue;out.push([hm(it.s)-SC.mc,hm(it.e)+SC.mc,it])}
+    else{if(SC.off.e.includes(day))continue;const dep=it.dep?hm(it.dep):hm(it.s)-30;out.push([dep-SC.me,hm(it.e),it])}
+  }
+  return out;
+}
+function scFree(day){
+  const busy=scBusy(day).map(b=>[Math.max(420,b[0]),Math.min(1260,b[1])]).sort((a,b)=>a[0]-b[0]),free=[];let cur=420;
+  for(const b of busy){if(b[0]>cur)free.push([cur,b[0]]);cur=Math.max(cur,b[1])}
+  if(cur<1260)free.push([cur,1260]);
+  return free.filter(f=>f[1]-f[0]>=SC.dur);
+}
+function scDayCard(day){
+  const wd=scWd(day),its=SC.items.filter(x=>x.d===wd).sort((a,b)=>hm(a.s)-hm(b.s));
+  const hasC=its.some(x=>x.k==='c'),hasE=its.some(x=>x.k==='e'),offC=SC.off.c.includes(day),offE=SC.off.e.includes(day);
+  let h=`<div class="card"><h3>📅 ${esc(wxDayName(day,true))} · cours et entraînement</h3>`;
+  if(!its.length)h+='<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>';
+  its.forEach(it=>{
+    const off=(it.k==='c'&&offC)||(it.k==='e'&&offE);
+    h+=`<div class="small" style="padding:3px 0${off?';text-decoration:line-through;opacity:.5':''}">${it.k==='e'?'🏀':'📚'} <b>${fh(hm(it.s))}–${fh(hm(it.e))}</b> ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}${it.k==='e'&&it.dep?' <span class="mut">(départ '+fh(hm(it.dep))+')</span>':''}</div>`;
+  });
+  const fr=scFree(day);
+  h+=`<p class="small" style="margin:8px 0 0"><b>Libre pour tirer :</b> ${fr.length?fr.map(f=>fh(f[0])+'–'+fh(f[1])).join(' · '):'aucun créneau assez long'}</p>`;
+  if(hasC)h+=`<button class="btn block" data-a="scoff" data-k="c" data-day="${day}" style="margin-top:8px">${offC?'✓ Pas de cours ce jour (annuler)':'Pas de cours ce jour'}</button>`;
+  if(hasE)h+=`<button class="btn block" data-a="scoff" data-k="e" data-day="${day}" style="margin-top:8px">${offE?'✓ Pas d’entraînement ce jour (annuler)':'Pas d’entraînement ce jour'}</button>`;
+  return h+`<button class="btn block" data-a="sc-open" style="margin-top:8px">✎ Modifier mon emploi du temps</button></div>`;
+}
+function scSheet(o){
+  const rowCss='width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit';
+  if(o.k==='sitem'){
+    const d=o.d,isE=d.k==='e';
+    return `<div class="ph"><h2>${d.id?'Modifier':'Ajouter'}</h2>${closeBtn()}</div>
+    <div class="card"><div class="seg"><button class="${!isE?'on':''}" data-a="sc-type" data-v="c">📚 Cours</button><button class="${isE?'on':''}" data-a="sc-type" data-v="e">🏀 Entraînement</button></div>
+    <label class="fld"><span>Jour</span><select data-c="sif" data-k="d">${SC_DAYS.map((n,i)=>`<option value="${i+1}"${+d.d===i+1?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="fld"><span>Intitulé</span><input type="text" data-c="sif" data-k="t" value="${esc(d.t)}" placeholder="${isE?'Entraînement':'Mathématiques'}" autocomplete="off"></label>
+    <label class="fld"><span>Début</span><input type="time" data-c="sif" data-k="s" value="${esc(d.s)}"></label>
+    <label class="fld"><span>Fin</span><input type="time" data-c="sif" data-k="e" value="${esc(d.e)}"></label>
+    ${isE?`<label class="fld"><span>Départ de chez moi</span><input type="time" data-c="sif" data-k="dep" value="${esc(d.dep||'')}"></label>`
+         :`<label class="fld"><span>Salle / professeur (facultatif)</span><input type="text" data-c="sif" data-k="x" value="${esc(d.x||'')}" autocomplete="off"></label>`}</div>
+    <button class="btn pri block xl" data-a="sc-save">Enregistrer</button>${d.id?`<button class="btn block danger" data-a="sc-del">Supprimer</button>`:''}`;
+  }
+  const sel=(k,opts,cur)=>`<select data-c="scs" data-k="${k}">${opts.map(v=>`<option value="${v[0]}"${cur===v[0]?' selected':''}>${v[1]}</option>`).join('')}</select>`;
+  let h=`<div class="ph"><h2>Emploi du temps</h2>${closeBtn()}</div>
+  <div class="card"><h3>Réglages des créneaux</h3>
+  <label class="fld"><span>Durée d’une séance de tirs</span>${sel('dur',[[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],SC.dur)}</label>
+  <label class="fld"><span>Marge avant et après les cours</span>${sel('mc',[[0,'Aucune'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min']],SC.mc)}</label>
+  <label class="fld"><span>Préparation avant de partir à l’entraînement</span>${sel('me',[[0,'Aucune'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']],SC.me)}</label></div>`;
+  for(let d=1;d<=7;d++){
+    const its=SC.items.filter(x=>x.d===d).sort((a,b)=>hm(a.s)-hm(b.s));
+    h+=`<div class="card"><h3>${SC_DAYS[d-1]}</h3>`+(its.length?its.map(it=>`<button class="wxrow" data-a="sc-edit" data-id="${esc(it.id)}" style="${rowCss}"><span><b>${it.k==='e'?'🏀':'📚'} ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}</b><br><span class="mut small">${fh(hm(it.s))}–${fh(hm(it.e))}${it.k==='e'&&it.dep?' · départ '+fh(hm(it.dep)):''}${it.x?' · '+esc(it.x):''}</span></span><span class="mut">›</span></button>`).join(''):'<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>')
+      +`<button class="btn block" data-a="sc-add" data-day="${d}" style="margin-top:8px">＋ Ajouter</button></div>`;
+  }
+  return h+`<div class="card"><h3>Pronote</h3><p class="mut small" style="margin:0 0 8px">Pronote n’offre pas de connexion directe utilisable depuis une appli web. Si votre lycée active l’export, enregistrez votre emploi du temps au format iCal (.ics) puis importez-le ici : vos cours sont remplacés, vos entraînements restent.</p>
+  <button class="btn block" data-a="sc-ics">📥 Importer un fichier .ics</button><button class="btn block danger" data-a="sc-clear">Vider les cours</button></div>`;
+}
+
+/* ----- Import d'un fichier iCal (.ics), par exemple exporté depuis Pronote ----- */
+function scICSDate(key,val){
+  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?(Z)?$/.exec(String(val).trim());
+  if(!m||m[4]===undefined)return null;
+  const y=+m[1],mo=+m[2]-1,d=+m[3],h=+m[4],mi=+m[5];
+  if(m[7]){const dt=new Date(Date.UTC(y,mo,d,h,mi));return{y:dt.getFullYear(),mo:dt.getMonth(),d:dt.getDate(),h:dt.getHours(),mi:dt.getMinutes()}}
+  return{y,mo,d,h,mi};
+}
+function scParseICS(txt){
+  const L=String(txt).replace(/\r/g,'').replace(/\n[ \t]/g,'').split('\n'),ev=[],un=v=>v.replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');let cur=null;
+  for(const ln of L){
+    if(ln==='BEGIN:VEVENT'){cur={};continue}
+    if(ln==='END:VEVENT'){if(cur&&cur.s&&cur.e)ev.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=ln.indexOf(':');if(i<0)continue;
+    const key=ln.slice(0,i),val=ln.slice(i+1),name=key.split(';')[0];
+    if(name==='SUMMARY')cur.t=un(val);else if(name==='LOCATION')cur.x=un(val);
+    else if(name==='DTSTART')cur.s=scICSDate(key,val);else if(name==='DTEND')cur.e=scICSDate(key,val);
+  }
+  return ev;
+}
+function scImportICS(txt){
+  const ev=scParseICS(txt).filter(x=>x.s&&x.e&&x.s.d===x.e.d&&x.s.mo===x.e.mo&&(x.e.h*60+x.e.mi)>(x.s.h*60+x.s.mi));
+  if(!ev.length)return 0;
+  const monOf=(y,mo,d)=>{const dt=new Date(y,mo,d,12),wd=dt.getDay()||7;dt.setDate(dt.getDate()-(wd-1));return dt.getFullYear()*10000+dt.getMonth()*100+dt.getDate()};
+  const n=new Date(),nowMon=monOf(n.getFullYear(),n.getMonth(),n.getDate()),weeks={};
+  ev.forEach(x=>{const k=monOf(x.s.y,x.s.mo,x.s.d);(weeks[k]=weeks[k]||[]).push(x)});
+  const keys=Object.keys(weeks).map(Number).sort((a,b)=>a-b),pick=keys.find(k=>k>=nowMon&&weeks[k].length>=3)||keys[keys.length-1];
+  const items=[],seen=new Set();
+  weeks[pick].forEach(x=>{
+    const wd=new Date(x.s.y,x.s.mo,x.s.d,12).getDay()||7,s=fm(x.s.h*60+x.s.mi),e=fm(x.e.h*60+x.e.mi),t=(x.t||'Cours').slice(0,60),key=wd+s+e+t;
+    if(seen.has(key))return;seen.add(key);
+    const it={id:scId(),d:wd,k:'c',t,s,e};if(x.x)it.x=x.x.slice(0,40);items.push(it);
+  });
+  SC.items=SC.items.filter(i=>i.k==='e').concat(items);scSave();
+  return items.length;
+}
+(function(){
+  const fi=document.createElement('input');fi.type='file';fi.id='fics';fi.accept='.ics,text/calendar,text/plain';fi.hidden=true;document.body.appendChild(fi);
+  fi.addEventListener('change',async()=>{
+    const f=fi.files&&fi.files[0];if(!f)return;
+    try{const n=scImportICS(await f.text());toast(n?n+' cours importés (semaine type)':'Aucun cours trouvé dans ce fichier')}
+    catch(e){toast('Fichier illisible')}
+    fi.value='';renderSheets();refresh();
+  });
+})();
+
 /* ========== Météo (Open-Meteo, sans clé) + meilleurs horaires d'entraînement ========== */
 const WX={d:null,place:'',lat:null,lon:null,ts:0,loading:false,err:'',sel:0,q:''};
 try{const c=JSON.parse(localStorage.getItem('mt_wx')||'null');if(c&&c.d)Object.assign(WX,{d:c.d,place:c.place||'',lat:c.lat,lon:c.lon,ts:c.ts||0})}catch(e){}
@@ -2190,7 +2336,7 @@ async function wxFetch(lat,lon,place){
   WX.loading=false;if(ui.tab==='meteo'||ui.tab==='accueil')refresh();
 }
 async function wxPlace(lat,lon){
-  try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat.toFixed(2)+'&longitude='+lon.toFixed(2)+'&localityLanguage=fr');
+  try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lon+'&localityLanguage=fr');
     const j=await r.json();return j.city||j.locality||j.principalSubdivision||''}catch(e){return ''}
 }
 function wxLocate(){
@@ -2238,32 +2384,46 @@ function wxNowHour(){
   const n=new Date(),p=x=>String(x).padStart(2,'0');
   return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())+'T'+p(n.getHours());
 }
-/* Meilleur créneau de 2 h pour chaque jour (entre 7 h et 22 h), du meilleur au moins bon. */
+function wxNow(){
+  const n=new Date(),p=x=>String(x).padStart(2,'0');
+  return {day:n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate()),min:Math.ceil((n.getHours()*60+n.getMinutes())/15)*15};
+}
+function wxWinScore(h,day,t0,t1){
+  const di=WX.d.dl.time.indexOf(day);if(di<0)return null;
+  let sum=0,n=0,mn=100;
+  for(let t=t0;t<t1;t+=15){const i=di*24+Math.floor(t/60);if(h.time[i]==null)return null;const s=wxScore(h,i);sum+=s;n++;if(s<mn)mn=s}
+  return n?Math.round(sum/n*0.7+mn*0.3):null;
+}
+/* Meilleur créneau de chaque jour (de 7 h à 21 h, par pas de 15 min), hors cours et entraînements, du meilleur au moins bon. */
 function wxBest(){
-  const h=WX.d.h,now=wxNowHour(),by={};
-  for(let i=0;i<h.time.length-1;i++){
-    if(h.time[i].slice(0,13)<now)continue;
-    const day=h.time[i].slice(0,10);if(day!==h.time[i+1].slice(0,10))continue;
-    const hr=+h.time[i].slice(11,13);if(hr<7||hr>20)continue;
-    const sc=Math.round((wxScore(h,i)+wxScore(h,i+1))/2);
-    if(!by[day]||sc>by[day].sc)by[day]={i,sc,day,hr};
+  const h=WX.d.h,now=wxNow(),dur=SC.dur,by={};
+  for(const day of WX.d.dl.time){
+    if(day<now.day)continue;
+    const busy=scBusy(day);
+    for(let t=420;t+dur<=1260;t+=15){
+      if(day===now.day&&t<now.min)continue;
+      if(busy.some(b=>t<b[1]&&t+dur>b[0]))continue;
+      const sc=wxWinScore(h,day,t,t+dur);if(sc==null)continue;
+      if(!by[day]||sc>by[day].sc)by[day]={day,t,e:t+dur,sc};
+    }
   }
   return Object.values(by).sort((a,b)=>b.sc-a.sc);
 }
 const wxLabel=s=>s>=80?'Idéal':s>=60?'Bon':s>=40?'Moyen':'Peu favorable';
 const wxColor=s=>s>=60?'var(--ok)':s>=40?'#d98a00':'var(--ko)';
-const wxWhen=b=>wxDayName(b.day)+' · '+b.hr+'h–'+(b.hr+2)+'h';
+const wxWhen=b=>wxDayName(b.day)+' · '+fh(b.t)+'–'+fh(b.e);
 function wxDetail(b){
-  const h=WX.d.h,i=b.i,r=k=>h[k][i]==null?0:h[k][i],T=Math.round((r('temperature_2m')+(h.temperature_2m[i+1]==null?r('temperature_2m'):h.temperature_2m[i+1]))/2);
-  const P=Math.max(h.precipitation_probability[i]||0,h.precipitation_probability[i+1]||0),W=Math.round(Math.max(h.wind_speed_10m[i]||0,h.wind_speed_10m[i+1]||0));
+  const h=WX.d.h,di=WX.d.dl.time.indexOf(b.day),ids=[];
+  for(let k=Math.floor(b.t/60);k<=Math.floor((b.e-1)/60);k++)ids.push(di*24+k);
+  const T=Math.round(ids.reduce((a,i)=>a+(h.temperature_2m[i]||0),0)/ids.length),P=Math.max(...ids.map(i=>h.precipitation_probability[i]||0)),W=Math.round(Math.max(...ids.map(i=>h.wind_speed_10m[i]||0)));
   const rain=P<=10?'sec':P<=40?'risque de pluie '+P+'%':'pluie probable '+P+'%';
-  return wxCode(h.weather_code[i],true)[0]+' '+T+'° · '+rain+' · vent '+W+' km/h';
+  return wxCode(h.weather_code[ids[0]],true)[0]+' '+T+'° · '+rain+' · vent '+W+' km/h';
 }
 function wxBestCard(){
   const L=wxBest();if(!L.length)return '';
   const chrono=L.slice().sort((a,b)=>a.day<b.day?-1:1),rows=chrono.slice(0,3),star=rows.reduce((a,b)=>b.sc>a.sc?b:a,rows[0]);
   const wk=L[0];if(!rows.includes(wk)&&wk.sc>=star.sc+10)rows.push(wk);
-  let h='<div class="card"><h3>🏀 Meilleurs horaires d’entraînement</h3><p class="mut small" style="margin:0 0 6px">En extérieur, créneaux de 2 h : douceur, sec, peu de vent, de jour.</p>';
+  let h='<div class="card"><h3>🏀 Meilleurs horaires d’entraînement</h3><p class="mut small" style="margin:0 0 6px">En extérieur, séances de '+SC.dur+' min entre vos cours et entraînements : douceur, sec, peu de vent, de jour.</p>';
   rows.forEach(b=>{
     const lbl=(b===star?'★ ':'')+esc(wxWhen(b))+(b===wk&&rows.indexOf(b)>=3?' (meilleur de la semaine)':'');
     h+=`<button class="wxrow" data-a="wxday" data-i="${WX.d.dl.time.indexOf(b.day)}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit"><span><b>${lbl}</b><br><span class="mut small">${esc(wxDetail(b))}</span></span><span class="wxbadge" style="background:${wxColor(b.sc)}">${wxLabel(b.sc)} · ${b.sc}</span></button>`;
@@ -2281,7 +2441,7 @@ function wxChart(di,win){
   for(let k=0;k<24;k++){if(T[k]==null)continue;line+=(first==null?'M':'L')+x(k).toFixed(1)+' '+yT(T[k]).toFixed(1)+' ';if(first==null)first=k;last=k}
   const area=line+'L'+x(last).toFixed(1)+' 96 L'+x(first).toFixed(1)+' 96 Z';
   let g='';
-  if(win&&win.day===WX.d.dl.time[di])g+=`<rect x="${x(win.hr).toFixed(1)}" y="14" width="${(x(win.hr+2)-x(win.hr)).toFixed(1)}" height="86" rx="4" style="fill:var(--ok);opacity:.2"/>`;
+  if(win&&win.day===WX.d.dl.time[di]){const x0=x(Math.min(23,win.t/60)),x1=x(Math.min(23,win.e/60));g+=`<rect x="${x0.toFixed(1)}" y="14" width="${Math.max(2,x1-x0).toFixed(1)}" height="86" rx="4" style="fill:var(--ok);opacity:.2"/>`}
   g+=`<path d="${area}" style="fill:#4a90e2;opacity:.14"/><path d="${line}" style="fill:none;stroke:#4a90e2;stroke-width:2;stroke-linejoin:round"/>`;
   if(di===0&&Date.now()-WX.ts<2*3600e3){const nh=+WX.d.c.time.slice(11,13);g+=`<line x1="${x(nh).toFixed(1)}" y1="16" x2="${x(nh).toFixed(1)}" y2="100" style="stroke:var(--text);stroke-width:1;stroke-dasharray:3 3;opacity:.5"/>`}
   for(const k of [1,4,7,10,13,16,19,22]){
@@ -2312,6 +2472,7 @@ function viewMeteo(){
   }
   h+='</div>';
   h+=`<div class="card"><h3>${esc(wxDayName(dl.time[sel],true))} · heure par heure</h3>${wxChart(sel,best.find(b=>b.day===dl.time[sel]))}<p class="mut small" style="margin:6px 0 0">Zone verte : meilleur créneau du jour · % : risque de pluie</p></div>`;
+  h+=scDayCard(dl.time[sel]);
   h+=`<div class="wxtiles" style="margin-bottom:12px"><div class="card"><h3>Vent</h3><div style="display:flex;align-items:center;gap:10px"><span style="display:inline-block;font-size:28px;line-height:1;transform:rotate(${Math.round((c.wind_direction_10m+180)%360)}deg)" aria-hidden="true">↑</span><div><b style="font-size:26px">${wind}</b> <span class="mut small">km/h</span></div></div><div class="mut small">Rafales ${gust} km/h · du ${dir}</div><div class="small" style="margin-top:6px"><b>Force ${bf}</b> (${esc(WX_BF[bf])})</div></div>`
     +`<div class="card"><h3>Humidité</h3><div><b style="font-size:26px">${hum}</b> <span class="mut small">%</span></div><div class="mut small">Point de rosée ${Math.round(c.dew_point_2m)}°</div><div class="small" style="margin-top:6px"><b>${humL}</b></div></div></div>`;
   const sr=dl.sunrise[sel].slice(11,16),ss=dl.sunset[sel].slice(11,16),mins=(+ss.slice(0,2)*60+ +ss.slice(3))-(+sr.slice(0,2)*60+ +sr.slice(3));
@@ -2444,6 +2605,21 @@ const A={
   wxlocate(){wxLocate()},
   wxrefresh(){if(WX.lat!=null)wxFetch(WX.lat,WX.lon);else wxLocate()},
   wxsearch(){wxSearch()},
+  'sc-open'(){openSheet({k:'sched'})},
+  'sc-add'(el){openSheet({k:'sitem',d:{id:null,d:+el.dataset.day||1,k:'c',t:'',s:'08:00',e:'09:00',dep:'',x:''}})},
+  'sc-edit'(el){const it=SC.items.find(x=>x.id===el.dataset.id);if(it)openSheet({k:'sitem',d:Object.assign({dep:'',x:''},it)})},
+  'sc-type'(el){const o=topSheet();if(o&&o.d){o.d.k=el.dataset.v;renderSheets()}},
+  'sc-save'(){const o=topSheet();if(!o||!o.d)return;const d=o.d;
+    if(!/^\d\d:\d\d$/.test(d.s||'')||!/^\d\d:\d\d$/.test(d.e||'')||hm(d.e)<=hm(d.s)){toast('Vérifiez l’heure de début et de fin');return}
+    const it={id:d.id||scId(),d:+d.d||1,k:d.k==='e'?'e':'c',t:String(d.t||'').trim().slice(0,60),s:d.s,e:d.e};
+    if(it.k==='e'&&/^\d\d:\d\d$/.test(d.dep||''))it.dep=d.dep;
+    if(it.k==='c'&&d.x)it.x=String(d.x).trim().slice(0,40);
+    const i=SC.items.findIndex(x=>x.id===it.id);if(i<0)SC.items.push(it);else SC.items[i]=it;
+    scSave();closeSheet()},
+  'sc-del'(){const o=topSheet();if(!o||!o.d)return;SC.items=SC.items.filter(x=>x.id!==o.d.id);scSave();closeSheet()},
+  'sc-ics'(){const f=$('#fics');if(f)f.click()},
+  'sc-clear'(){if(confirm('Supprimer tous les cours ? (les entraînements sont conservés)')){SC.items=SC.items.filter(i=>i.k==='e');scSave();refresh()}},
+  scoff(el){const a=SC.off[el.dataset.k],day=el.dataset.day,i=a.indexOf(day);if(i<0)a.push(day);else a.splice(i,1);scSave();refresh()},
   'td-add'(){const v=String(ui.tdt||'').trim();if(!v)return;db.todos.push({id:uid(),text:v,done:false,pr:0,created:Date.now()});ui.tdt='';save();refresh();const i=$('#tdin');if(i)i.focus()},
   'td-idea'(el){db.todos.push({id:uid(),text:el.dataset.v,done:false,pr:0,created:Date.now()});save();refresh()},
   'td-tog'(el){const t=db.todos.find(x=>x.id===el.dataset.id);if(!t)return;t.done=!t.done;t.doneAt=t.done?Date.now():0;save();buzz(15);refresh()},
@@ -2539,7 +2715,9 @@ const C={
   gf(el){const o=topSheet();if(!o)return;o[el.dataset.k]=el.value},
   tdt(el){ui.tdt=el.value},
   tmf(el){ui[el.dataset.k]=el.value},
-  mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()}
+  mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()},
+  sif(el){const o=topSheet();if(!o||!o.d)return;const k=el.dataset.k;o.d[k]=k==='d'?+el.value:el.value},
+  scs(el){const k=el.dataset.k;SC[k]=+el.value;scSave();refresh()}
 };
 document.addEventListener('click',e=>{unlockAudio();const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f)f(el,e)});
 const onChange=e=>{const el=e.target.closest&&e.target.closest('[data-c]');if(el&&C[el.dataset.c])C[el.dataset.c](el,e)};
