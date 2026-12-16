@@ -1,6 +1,19 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<script>
+/* Filet de sécurité : si une erreur survient, on l'affiche au lieu d'une page blanche. */
+(function(){var shown=false;function show(m){if(shown)return;shown=true;
+  var d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:99999;background:#111;color:#fff;padding:24px;font:15px/1.5 system-ui,sans-serif;overflow:auto';
+  d.innerHTML='<b style="font-size:18px">Oups, un problème est survenu</b><p style="opacity:.8;word-break:break-word"></p><button id="mtfix" style="font:inherit;padding:12px 18px;border-radius:12px;border:0;background:#fff;color:#000;font-weight:700">Recharger l\u2019appli</button>';
+  d.querySelector('p').textContent=m;
+  (document.body||document.documentElement).appendChild(d);
+  d.querySelector('#mtfix').onclick=async function(){try{var r=await navigator.serviceWorker.getRegistrations();for(var i=0;i<r.length;i++)await r[i].unregister();var k=await caches.keys();for(var j=0;j<k.length;j++)if(k[j]!=='mes-tirs-lourds-v1')await caches.delete(k[j])}catch(e){}location.reload()}}
+window.addEventListener('error',function(e){show((e.message||'Erreur')+(e.lineno?' (ligne '+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',function(e){var m=e.reason&&e.reason.message||String(e.reason);if(/Vosk|model|microphone|NotAllowed|Permission|AbortError|fetch|Failed to fetch|NetworkError|Load failed/i.test(m))return;show(m)});
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Mes tirs – Basket</title>
@@ -282,6 +295,13 @@ body{font-family:var(--font);font-size:17px;letter-spacing:-.011em}
 .pl-c{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .pl-c small{font-size:15px;font-weight:600;color:var(--muted)}
 .pl .gbar{height:8px;margin:6px 0 4px}
+.pl-d{display:flex;align-items:center;gap:12px;margin:8px 0 2px}
+.pl-i{flex:1;min-width:0;display:grid;gap:3px;font-size:14px}
+.pl-r{display:flex;gap:8px;align-items:baseline}
+.pl-r span{color:var(--muted);min-width:78px;font-size:13px}
+.pl-r b{font-weight:700}
+.pl-map{width:46%;max-width:170px;flex:none}
+.pl-map .court{border-radius:10px}
 .pl-ok{text-align:center;font-weight:700;font-size:14px;padding:2px 0 4px}
 .pl-act{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
 .pl-act .undo{margin-bottom:0}
@@ -363,6 +383,34 @@ body::before{will-change:transform;transform:translateZ(0)}
 .wxtiles .card{margin:0}
 .wxbadge{flex:none;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;color:#fff;white-space:nowrap}
 .wxrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border:0;border-top:1px solid var(--line);border-radius:0;min-height:56px;font:inherit}
+
+/* ===== Bilans ===== */
+.rp h4{margin:14px 0 4px;font-size:13px;font-weight:700}
+.rp h4:first-of-type{margin-top:6px}
+.rp p{margin:3px 0;font-size:14px;line-height:1.45}
+.rp p.ok{color:var(--ok)}
+.rp p.ko{color:var(--ko)}
+
+/* ===== Confirmation « suivant » ===== */
+.nxc{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;padding:16px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));background:rgba(0,0,0,.45)}
+.nxc-b{width:100%;max-width:520px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:20px 16px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.nxc-b>b{display:block;font-size:18px;margin-bottom:6px}
+.nxc-h{display:block;color:var(--muted);margin-bottom:16px}
+.nxc-r{display:flex;gap:10px}.nxc-r .btn{flex:1}
+/* ===== Carte de chaleur « braise » ===== */
+.court.hm{background:radial-gradient(130% 95% at 50% 0%,#222f55 0%,#111830 55%,#080b18 100%);border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(0,0,0,.35)}
+.court.hm .z{fill:rgba(255,255,255,.03);stroke:rgba(8,11,24,.55);stroke-opacity:1;stroke-width:1.2;stroke-linejoin:round}
+.court.hm .cl{stroke:rgba(255,255,255,.78);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.court.hm .cl.d{stroke-dasharray:3 4;opacity:.55}
+.court.hm .rim{stroke:#ff8a3d;stroke-width:2.2;filter:drop-shadow(0 0 3px rgba(255,138,61,.7))}
+.court.hm .hp{fill:rgba(8,12,26,.68);stroke-width:1;stroke-opacity:.8;pointer-events:none}
+.court.hm .hl{font-size:12.5px;font-weight:800;fill:#fff;stroke:none;text-anchor:middle;font-variant-numeric:tabular-nums;pointer-events:none}
+.court.hm .hl.n{font-size:8.5px;font-weight:600;fill:rgba(255,255,255,.72)}
+.hmg{will-change:opacity;animation:hmPulse 4.5s ease-in-out infinite alternate}
+.hmg.hm2{animation-duration:3.2s}
+@keyframes hmPulse{from{opacity:.9}to{opacity:1}}
+.hmleg{display:flex;align-items:center;gap:8px;max-width:440px;margin:8px auto 0;font-size:11px;color:var(--muted)}
+.hmleg i{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,#ff1f3d,#ffb81c 50%,#10f26b);box-shadow:0 0 10px rgba(255,184,28,.25),inset 0 0 0 1px rgba(255,255,255,.18)}
 </style>
 </head>
 <body>
@@ -1204,7 +1252,7 @@ body::before{will-change:transform;transform:translateZ(0)}
 <script>
 'use strict';
 /* ========== Utilitaires ========== */
-const APP_VER=25;
+const APP_VER=28;
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const isoOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -1216,6 +1264,13 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const NB='\u00A0';
 const pct=(m,n)=>n?Math.round(100*m/n):null;
 const fmtPct=(m,n)=>n?pct(m,n)+NB+'%':'–'+NB+'%';
+let HM_ID=0;
+/* Couleur « braise » d'une zone : rouge vif sous 50 %, vert vif au-dessus ; k = intensité (0,25 à 1). */
+const heatGlow=p=>{
+  const t=Math.max(0,Math.min(100,p)),R=[255,31,61],M=[255,184,28],G=[16,242,107],f=t<50?t/50:(t-50)/50,a=t<50?[R,M]:[M,G];
+  const rgb=a[0].map((v,i)=>Math.round(v+(a[1][i]-v)*f));
+  return{c:'rgb('+rgb+')',l:'rgb('+rgb.map(v=>Math.round(v+(255-v)*0.45))+')',k:0.7+0.3*Math.min(1,Math.abs(t-50)/30)};
+};
 const heat=p=>{const a=[[220,74,79],[122,122,128],[34,168,90]],t=Math.max(0,Math.min(100,p))/50,i=Math.min(1,Math.floor(t)),f=t-i;return 'rgb('+a[i].map((v,k)=>Math.round(v+(a[i+1][k]-v)*f)).join(',')+')'};
 const fmtDur=ms=>{const t=Math.floor(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+pad(m):m)+':'+pad(s)};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
@@ -1274,12 +1329,14 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,audioCtx=null,voiceFails=0,voiceStart=0,lastCmd={c:'',t:0},speaking=false,speakTimer=null;
 ui.vlog=[];
 const normTxt=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z\s]/g,' ');
-const RX_OK=/^(oui+|ouais|ouai|ouaip|ouin|ouis|oue|wi+|ui+|yes|yeah)$/;
-const RX_KO=/^(no+n*|na+n+|nom)$/;
+const RX_OK=/^(marque|marquee|marquer|marques|marquees)$/;
+const RX_YES=/^(oui+|ouais|ouai|ouaip|ouin|ouis|oue|wi+|ui+|yes|yeah)$/;
+const RX_KO=/^(rate|ratee|rater|rates|ratees|manque|manquee|manquer)$/;
+const RX_NO=/^(no+n*|na+n+|nom)$/;
 const RX_NX=/^(suivant|suivants|suivante|prochain)$/;
 const RX_UN=/^(annule|annuler|annulee|corrige|corriger|erreur)$/;
 const tokensOf=t=>normTxt(t).split(/\s+/).filter(Boolean).flatMap(w=>{const m=w.match(/^(oui|non|nan)\1+$/);return m?Array(w.length/m[1].length).fill(m[1]):[w]});
-const cmdOf=w=>RX_OK.test(w)?'ok':RX_KO.test(w)?'ko':RX_UN.test(w)?'un':RX_NX.test(w)?'nx':null;
+const cmdOf=w=>RX_OK.test(w)?'ok':RX_KO.test(w)?'ko':RX_YES.test(w)?'yes':RX_NO.test(w)?'no':RX_UN.test(w)?'un':RX_NX.test(w)?'nx':null;
 function voiceCmds(text){return tokensOf(text).map(cmdOf).filter(Boolean)}
 const voiceWanted=()=>!!((SR||vkOn())&&db.settings.voice&&active()&&!speaking&&!(ui.vtest&&ui.vtest.on));
 function unlockAudio(){
@@ -1304,7 +1361,9 @@ function refreshVoiceStatus(){const el=$('#vstat');if(el)el.textContent=vstat()}
 function voiceApply(c){
   if(ui.vtest&&ui.vtest.on){const k=ui.vtest.cnt;k[c]=(k[c]||0)+1;vtLog('   → compté par l\u2019appli : '+c);vtCount();return}
   const s=active();if(!s||s.status!=='active')return;
-  if(c==='nx'){nextEx(true);return}
+  if(nxAsk){if(c==='yes'){closeNext();nextEx('ok')}else if(c==='no'||c==='un')closeNext();return}
+  if(c==='yes'||c==='no')return;
+  if(c==='nx'){askNext(true);return}
   if(c==='un'){if(!s.shots.length)return;undoShot()}else addShot(c==='ok');
   beep(c);
 }
@@ -1381,7 +1440,7 @@ function syncVoice(){
    Le navigateur ne laisse pas choisir le micro avec sa reconnaissance intégrée ; ici la page ouvre le micro elle-même.
    Si le moteur local ne démarre pas, on retombe sur celui du navigateur (micro choisi par Android) et on affiche la raison. */
 const VK_REMOTE_MODEL='https://raw.githubusercontent.com/ccoreilly/vosk-browser/gh-pages/models/vosk-model-small-fr-pguyot-0.3.tar.gz';
-const VK_GRAMMAR=JSON.stringify(['oui','ouais','non','annule','annuler','corriger','erreur','suivant','prochain','[unk]']);
+const VK_GRAMMAR=JSON.stringify(['marqué','marquer','raté','rater','manqué','oui','ouais','non','annule','annuler','corriger','erreur','suivant','prochain','[unk]']);
 const VK_OK=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.WebAssembly&&window.Worker&&window.caches);
 const VK={model:null,loading:null,rec:null,stream:null,ctx:null,src:null,node:null,mute:null,
   on:false,starting:false,live:false,gate:true,gen:0,err:null,msg:'',dead:false,deadMsg:'',devs:[],devLabel:'',
@@ -1400,7 +1459,7 @@ function vkStat(){
 function vkMsg(m){VK.msg=m;vkUiRefresh()}
 function micOptions(){
   const cur=db.settings.micId||'auto',o=(v,t)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(t)}</option>`;
-  return o('auto','Automatique (écouteurs si branchés)')+o('default','Micro du système')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
+  return o('auto','Automatique (micro du système)')+o('default','Micro du système')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
 }
 function vkUiRefresh(){
   const sel=$('#micsel');if(sel&&document.activeElement!==sel)sel.innerHTML=micOptions();
@@ -1414,16 +1473,12 @@ async function vkListDevs(){
 }
 const vkHeadset=()=>VK.devs.find(d=>d.label&&!RX_BAD_MIC.test(d.label)&&RX_HEAD_MIC.test(d.label));
 async function vkOpenMic(){
-  const md=navigator.mediaDevices,base={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
+  const md=navigator.mediaDevices,base={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};
   const open=id=>md.getUserMedia({video:false,audio:id?Object.assign({deviceId:{exact:id}},base):base});
   const want=db.settings.micId||'auto';let st=null;
   if(want!=='auto'&&want!=='default'){try{st=await open(want)}catch(e){st=null}}
   if(!st)st=await open(null);
   await vkListDevs();
-  if(want==='auto'){
-    const hs=vkHeadset(),cur=st.getAudioTracks()[0].getSettings().deviceId;
-    if(hs&&hs.deviceId!==cur){try{const s2=await open(hs.deviceId);st.getTracks().forEach(t=>t.stop());st=s2}catch(e){}}
-  }
   return st;
 }
 /* Téléchargement une seule fois, puis conservé dans le cache de l'appli (fonctionne ensuite hors ligne). */
@@ -1470,7 +1525,7 @@ function vkGate(on){
   if(VK.gate===on)return;
   VK.gate=on;clearTimeout(VK.timer);VK.seen=0;VK.part=[];VK.ent=null;vkUiRefresh();
 }
-/* Chaque mot-commande n'est compté qu'une fois par phrase : « oui oui oui » = 3 tirs.
+/* Chaque mot-commande n'est compté qu'une fois par phrase : « marqué marqué marqué » = 3 tirs.
    Un résultat provisoire est pris en compte après 0,3 s de stabilité, le résultat final tout de suite. */
 function vkCommit(cmds){
   for(let i=VK.seen;i<cmds.length;i++){if(VK.ent)VK.ent.k++;voiceApply(cmds[i])}
@@ -1551,12 +1606,12 @@ function voiceCard(){
   if(!SR&&!vkOn())return `<div class="card"><b>🎤 Commande vocale</b><p class="mut small" style="margin:6px 0 0">Non disponible sur ce navigateur (essayez Chrome sur Android ou Safari sur iPhone).</p></div>`;
   const on=db.settings.voice;
   return `<div class="card"><label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut" id="vstat">${esc(vstat())}</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${on?'checked':''}><i></i></span></label>
-  ${on?`<p class="mut small" style="margin:6px 0 0">Dites <b>« oui »</b> (réussi), <b>« non »</b> (raté)${active()&&active().plan?', <b>« annule »</b> ou <b>« suivant »</b>':' ou <b>« annule »</b>'}. </p>${vkOn()?`<label class="fld"><span>Micro</span><select id="micsel" data-c="mic">${micOptions()}</select></label>`:''}<div id="heard" class="vlog">${vlogHTML()}</div>`:''}</div>`;
+  ${on?`<p class="mut small" style="margin:6px 0 0">Dites <b>« marqué »</b> (réussi) ou <b>« raté »</b>${active()&&active().plan?', <b>« annule »</b> ou <b>« suivant »</b>':' ou <b>« annule »</b>'}. </p>${vkOn()?`<label class="fld"><span>Micro</span><select id="micsel" data-c="mic">${micOptions()}</select></label>`:''}<div id="heard" class="vlog">${vlogHTML()}</div>`:''}</div>`;
 }
 
 /* ========== Test du micro (diagnostic) ========== */
 ui.vtest=null;
-const vtCountHTML=()=>{const c=ui.vtest.cnt;return 'Compté par l’appli : oui ×'+(c.ok||0)+' · non ×'+(c.ko||0)+' · annule ×'+(c.un||0)+' · suivant ×'+(c.nx||0)};
+const vtCountHTML=()=>{const c=ui.vtest.cnt;return 'Compté par l’appli : marqué ×'+(c.ok||0)+' · raté ×'+(c.ko||0)+' · oui ×'+(c.yes||0)+' · non ×'+(c.no||0)+' · annule ×'+(c.un||0)+' · suivant ×'+(c.nx||0)};
 function vtLog(msg){const v=ui.vtest;if(!v)return;v.log.push('+'+((Date.now()-v.t0)/1000).toFixed(2)+'  '+msg);if(v.log.length>400)v.log.shift();const ta=$('#vtlog');if(ta){ta.value=v.log.join('\n');ta.scrollTop=ta.scrollHeight}}
 function vtCount(){const el=$('#vtcnt');if(el&&ui.vtest)el.textContent=vtCountHTML()}
 function vtStop(){
@@ -1621,19 +1676,38 @@ function speak(text){
 }
 function announceEx(s){
   const e=curEx(s);if(!e)return;
-  speak('Exercice '+(s.plan.idx+1)+' sur '+s.plan.ex.length+'. '+exLabel(e).replace(/\bpts\b/g,'points')+(e.sit&&SITS[e.sit]?', '+SITS[e.sit].toLowerCase():'')+'. Objectif : '+e.target+(e.target>1?' réussis.':' réussi.'));
+  speak('Exercice '+(s.plan.idx+1)+' sur '+s.plan.ex.length+'. '+exLabel(e).replace(/\bpts\b/g,'points')+(e.name&&e.zone?', zone '+ZONES[e.zone].replace(/\bpts\b/g,'points'):'')+(e.sit&&SITS[e.sit]?', '+SITS[e.sit].toLowerCase():'')+'. Objectif : '+e.target+(e.target>1?' réussis.':' réussi.'));
 }
 function notifyReached(s){
   const e=curEx(s),last=s.plan.idx>=s.plan.ex.length-1;
   buzz([70,60,70,60,170]);beep('reach');
-  toast('✓ Objectif atteint ('+e.target+'/'+e.target+') – dites « suivant »');
+  toast('✓ Objectif atteint ('+e.target+'/'+e.target+') – dites « suivant » puis « oui »');
   speak(last?'Dernier exercice terminé. Dites suivant pour finir.':'Objectif atteint. Dites suivant.');
+}
+/* Confirmation avant de passer à la suite : pendant qu'elle est affichée, la voix est ignorée
+   (un bruit ou un mot mal compris ne peut donc rien valider). */
+let nxAsk=null;
+function closeNext(){if(!nxAsk)return;clearTimeout(nxAsk.t);nxAsk.el.remove();nxAsk=null}
+function askNext(fromVoice){
+  const s=active();if(!s||!s.plan||s.status!=='active'||nxAsk)return;
+  const last=s.plan.idx>=s.plan.ex.length-1,reached=exReached(s);
+  if(fromVoice&&last&&!reached)return;
+  const q=last?(reached?'Terminer le programme ?':'Terminer sans avoir atteint l’objectif ?'):'Passer à l’exercice suivant ?';
+  const el=document.createElement('div');el.className='nxc';
+  el.innerHTML='<div class="nxc-b" role="alertdialog" aria-modal="true"><b>'+q+'</b><small class="nxc-h">Dites « oui » ou « non »</small><div class="nxc-r"><button class="btn xl" data-n="0">Non</button><button class="btn xl pri" data-n="1">Oui</button></div></div>';
+  el.addEventListener('click',e=>{
+    const b=e.target.closest('[data-n]');
+    if(b){const go=b.dataset.n==='1';closeNext();if(go)nextEx('ok')}
+    else if(e.target===el)closeNext()});
+  document.body.appendChild(el);
+  nxAsk={el,t:setTimeout(closeNext,15000)};
+  if(!fromVoice)syncVoice();
 }
 function nextEx(fromVoice){
   const s=active();if(!s||!s.plan||s.status!=='active')return;
   const p=s.plan,reached=exReached(s),last=p.idx>=p.ex.length-1;
   if(last){
-    if(!reached){if(fromVoice)return;if(!confirm('Terminer le programme sans avoir atteint l’objectif ?'))return}
+    if(!reached&&fromVoice!=='ok'){if(fromVoice)return;if(!confirm('Terminer le programme sans avoir atteint l’objectif ?'))return}
     finishPlan();return;
   }
   p.idx++;s.lastTick=Date.now();save();buzz(30);beep('next');refresh();announceEx(s);
@@ -1641,14 +1715,20 @@ function nextEx(fromVoice){
 function finishPlan(){
   const s=active();if(!s)return;
   if(!s.shots.length)db.sessions=db.sessions.filter(x=>x!==s);
-  else{s.elapsed=elapsedMs(s);s.segStart=null;s.status='done'}
-  db.activeId=null;save();release();ui.tab='histo';refresh();toast('Programme terminé ✓');speak('Programme terminé. Bravo.');
+  else{s.elapsed=elapsedMs(s);s.segStart=null;s.status='done';s.report=rpBuild(s)}
+  db.activeId=null;save();release();ui.tab='histo';refresh();toast('Programme terminé ✓');speak('Programme terminé. Bravo.');if(s.shots.length)openSheet({k:'sess',id:s.id});
 }
 function planBar(s){
   const e=curEx(s);if(!e)return '';
   const st=exStats(s,s.plan.idx),done=st.m>=e.target,pc=Math.min(100,Math.round(100*st.m/e.target));
-  const sub=[(e.name||!e.zone)&&e.ty?TYPES[e.ty]:'',e.sit&&SITS[e.sit]?SITS[e.sit]:''].filter(Boolean).map(x=>' · '+x).join('');
-  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}${sub}</span><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
+  const ty=e.ty||(e.zone?defTypeForZone(e.zone):'');
+  const row=(k,v)=>`<div class="pl-r"><span>${k}</span><b>${esc(v)}</b></div>`;
+  const rows=row('Zone',e.zone?ZONES[e.zone]:'Libre (toutes zones)')
+    +(ty&&TYPES[ty]?row('Tir',TYPES[ty]):'')
+    +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')
+    +row('Objectif',e.target+(e.target>1?' réussis':' réussi'));
+  const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
+  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
 }
 
 /* ========== Logique de saisie ========== */
@@ -1696,8 +1776,8 @@ function finishS(){
   const s=active();if(!s)return;
   if(!s.shots.length){if(confirm('Aucun tir enregistré. Supprimer cette session ?')){db.sessions=db.sessions.filter(x=>x!==s);db.activeId=null;save();release();refresh();toast('Session supprimée')}return}
   if(!confirm('Terminer la session ?\n'+sumShots(s.shots)+'/'+s.shots.length+' – '+fmtPct(sumShots(s.shots),s.shots.length)))return;
-  s.elapsed=elapsedMs(s);s.segStart=null;s.status='done';db.activeId=null;save();release();
-  ui.tab='histo';refresh();toast('Session terminée ✓');
+  s.elapsed=elapsedMs(s);s.segStart=null;s.status='done';db.activeId=null;s.report=rpBuild(s);save();release();
+  ui.tab='histo';refresh();toast('Session terminée ✓');openSheet({k:'sess',id:s.id});
 }
 
 /* ========== Filtres / statistiques ========== */
@@ -1739,21 +1819,34 @@ function courtSVG(o){
   const attrs=id=>{
     let a=`class="z${o.sel===id?' sel':''}"`;
     if(o.act)a+=` data-a="${o.act}" data-z="${id}"`;
-    if(o.heat&&o.heat[id]&&o.heat[id].n)a+=` style="fill:${heat(pct(o.heat[id].m,o.heat[id].n))}"`;
+    if(o.heat&&o.heat[id]&&o.heat[id].n)a+=` style="fill:url(#zg${U}${id})"`;
     return a;
   };
-  let h=`<svg class="court" viewBox="0 6 300 210" role="img" aria-label="Demi-terrain">`;
+  const U=++HM_ID;
+  let h=`<svg class="court${o.heat?' hm':''}" viewBox="0 6 300 210" role="img" aria-label="${o.heat?'Carte de chaleur du terrain':'Demi-terrain'}">`;
+  if(o.heat){
+    let maxN=1;for(const id in o.heat)if(o.heat[id]&&o.heat[id].n>maxN)maxN=o.heat[id].n;
+    let hdefs='',hglow='';
+    for(const [id,d] of shapes.concat([['ft',null]])){
+      const a=o.heat[id];if(!a||!a.n)continue;
+      const g=heatGlow(pct(a.m,a.n)),vf=(0.8+0.2*Math.sqrt(a.n/maxN))*(0.75+0.25*Math.min(1,a.n/4)),sc=0.6+0.4*Math.min(1,g.k*vf),L=LBL[id]||[150,96],r=id==='ft'?30:id==='paint'?80:95;
+      hdefs+=`<radialGradient id="zg${U}${id}" gradientUnits="userSpaceOnUse" cx="${L[0]}" cy="${L[1]}" r="${r}"><stop offset="0" stop-color="${g.l}" stop-opacity="${(0.95*sc).toFixed(2)}"/><stop offset=".4" stop-color="${g.c}" stop-opacity="${(0.82*sc).toFixed(2)}"/><stop offset="1" stop-color="${g.c}" stop-opacity="${(0.42*sc).toFixed(2)}"/></radialGradient>`;
+      hglow+=d?`<path d="${d}" fill="${g.c}" opacity="${(0.5*sc).toFixed(2)}"/>`:`<circle cx="150" cy="96" r="20" fill="${g.c}" opacity="${(0.5*sc).toFixed(2)}"/>`;
+    }
+    h+=`<defs><filter id="hb${U}" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="9"/></filter><clipPath id="hc${U}"><rect x="0" y="6" width="300" height="210"/></clipPath>${hdefs}</defs><g clip-path="url(#hc${U})" style="pointer-events:none"><g class="hmg" filter="url(#hb${U})">${hglow}</g></g>`;
+  }
   for(const [id,d] of shapes)h+=`<path ${attrs(id)} d="${d}"/>`;
   h+=`<circle ${attrs('ft')} cx="150" cy="96" r="20"/>`;
   h+=`<path class="cl" d="M108,6V96H192V6"/><path class="cl" d="M114,96A36,36 0 0 0 186,96"/><path class="cl d" d="M114,96A36,36 0 0 1 186,96"/>`;
   h+=`<path class="cl" d="M45,6V${cyS}A${R},${R} 0 0 0 255,${cyS}V6"/><rect class="cl" x="0" y="6" width="300" height="210"/>`;
   h+=`<path class="cl" d="M138,25H162"/><circle class="rim" cx="150" cy="34" r="6"/>`;
   if(o.heat){
-    for(const id in LBL){const a=o.heat[id];if(!a||!a.n)continue;const [x,y]=LBL[id];
-      h+=id==='ft'?`<text class="hl" x="${x}" y="${y-1}" style="font-size:11px">${pct(a.m,a.n)}%</text><text class="hl n" x="${x}" y="${y+10}">${a.n}</text>`
-        :`<text class="hl" x="${x}" y="${y}">${pct(a.m,a.n)}%</text><text class="hl n" x="${x}" y="${y+12}">${a.n} tir${a.n>1?'s':''}</text>`;}
+    for(const id in LBL){const a=o.heat[id];if(!a||!a.n)continue;const [x,y]=LBL[id],g=heatGlow(pct(a.m,a.n));
+      h+=id==='ft'
+        ?`<rect class="hp" x="${x-15}" y="${y-12}" width="30" height="26" rx="9" style="stroke:${g.l}"/><text class="hl" x="${x}" y="${y}" style="font-size:10.5px">${pct(a.m,a.n)}%</text><text class="hl n" x="${x}" y="${y+10.5}">${a.n}</text>`
+        :`<rect class="hp" x="${x-19}" y="${y-12}" width="38" height="27" rx="9" style="stroke:${g.l}"/><text class="hl" x="${x}" y="${y+1.5}">${pct(a.m,a.n)}%</text><text class="hl n" x="${x}" y="${y+11.5}">${a.n} tir${a.n>1?'s':''}</text>`;}
   }else h+=`<text class="hint" x="150" y="99" style="font-size:9px;fill:var(--cline)">LF</text>`;
-  return h+'</svg>';
+  return h+'</svg>'+(o.heat?'<div class="hmleg"><span>0 %</span><i></i><span>100 %</span></div>':'');
 }
 
 /* ========== Rendu : composants ========== */
@@ -1787,7 +1880,7 @@ function startView(){
       <label class="fld"><span>Type de tir de l'exercice (optionnel)</span><select data-c="form" data-k="defType"><option value="">Non précisé</option>${types}</select></label>`}`}
     <label class="fld"><span>Note (optionnel)</span><textarea data-c="form" data-k="note" rows="2">${esc(f.note)}</textarea></label>
     <label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${db.settings.detailed?'checked':''}><i></i></span></label>
-    ${SR?`<label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut">Dites « oui » ou « non » (écouteurs conseillés)</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${db.settings.voice?'checked':''}><i></i></span></label>`:''}
+    ${SR?`<label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut">Dites « marqué » ou « raté » (écouteurs conseillés)</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${db.settings.voice?'checked':''}><i></i></span></label>`:''}
     <button class="btn pri block xl" data-a="start">▶ Commencer la session</button>
   </div>
   ${all.length?`<div class="card mut" style="text-align:center">Au total : <b style="color:var(--text)">${m}/${all.length}</b> – ${fmtPct(m,all.length)} · ${db.sessions.length} session${db.sessions.length>1?'s':''}</div>`:''}`;
@@ -1873,7 +1966,7 @@ function evolution(sh,range){
 function heatCard(title,sh){
   const hz=sh.some(x=>x.z);
   return `<div class="card"><div class="sh"><h3>${title}</h3><span class="mut small">${sh.length?fmtPct(sumShots(sh),sh.length):'aucun tir'}</span></div>${courtSVG({heat:agg(sh,x=>x.z||'none')})}
-    ${hz?`<div class="leg"><span>0${NB}%</span><i></i><span>100${NB}%</span></div>`:'<p class="cap">Aucun tir avec une zone précisée (mode détaillé).</p>'}</div>`;
+    ${hz?'':'<p class="cap">Aucun tir avec une zone précisée (mode détaillé).</p>'}</div>`;
 }
 function viewStats(){
   if(!db.sessions.length)return `<div class="empty"><b>Pas encore de statistiques</b>Enregistrez quelques tirs pour voir apparaître vos pourcentages, la carte de chaleur et votre progression.</div>`;
@@ -1881,7 +1974,7 @@ function viewStats(){
   const chip=(k,v,l)=>`<button class="chip${f[k]===v?' on':''}" data-a="stf" data-k="${k}" data-v="${v}">${l}</button>`;
   const typesAvail=Object.keys(TYPES).filter(k=>enabledTypes().includes(k)||shotsOf(db.sessions,k).length);
   const sb=(v,l)=>`<button class="${f.kind===v?'on':''}" data-a="stf" data-k="kind" data-v="${v}">${l}</button>`;
-  let h=`<div class="card"><div class="seg s3">${sb('all','Global')}${sb('training','Entraînement')}${sb('match','Match')}</div><h3>Période</h3><div class="chips scroll">${chip('period','7','7 jours')}${chip('period','30','30 jours')}${chip('period','90','90 jours')}${chip('period','all','Tout')}</div>
+  let h=blCard()+`<div class="card"><div class="seg s3">${sb('all','Global')}${sb('training','Entraînement')}${sb('match','Match')}</div><h3>Période</h3><div class="chips scroll">${chip('period','7','7 jours')}${chip('period','30','30 jours')}${chip('period','90','90 jours')}${chip('period','all','Tout')}</div>
     <h3>Type de tir</h3><div class="chips scroll">${chip('type','all','Tous')}${typesAvail.map(k=>chip('type',k,TYPES[k])).join('')}</div></div>`;
   if(!n)return h+`<div class="empty"><b>Aucun tir pour ces filtres</b>Élargissez la période ou changez de type.</div>`;
   let best=0;
@@ -2047,10 +2140,11 @@ function viewObj(){
 
 /* ========== Feuilles (modales) ========== */
 function sheetHTML(o){
+  if(o.k==='sched'||o.k==='sitem')return scSheet(o);
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « oui », « non » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
       <button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
@@ -2059,7 +2153,7 @@ function sheetHTML(o){
   if(o.k==='vtest'){
     const v=ui.vtest;
     return `<div class="ph"><h2>Test du micro</h2>${closeBtn()}</div>
-    <div class="card"><p class="mut small" style="margin:0 0 10px">1. Touchez <b>Démarrer</b>. 2. Dites vos « oui » ou vos « non » comme d’habitude (par exemple trois « oui » à votre rythme). 3. Touchez <b>Copier</b>, puis collez le texte dans la conversation avec Claude.</p>
+    <div class="card"><p class="mut small" style="margin:0 0 10px">1. Touchez <b>Démarrer</b>. 2. Dites vos « marqué » ou vos « raté » comme d’habitude (par exemple trois « marqué » à votre rythme). 3. Touchez <b>Copier</b>, puis collez le texte dans la conversation avec Claude.</p>
     <button class="btn pri block xl" data-a="vt-toggle" id="vtbtn" style="margin-top:0">${v.on?'■ Arrêter':'▶ Démarrer'}</button>
     <div class="vlog" id="vtcnt" style="margin-top:10px">${esc(vtCountHTML())}</div></div>
     <div class="card"><h3>Journal brut</h3><textarea id="vtlog" readonly rows="12" style="font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:220px">${esc(v.log.join('\n'))}</textarea>
@@ -2097,6 +2191,7 @@ function sheetHTML(o){
     const types=Object.keys(TYPES).map(k=>`<option value="${k}"${s.defType===k?' selected':''}>${TYPES[k]}</option>`).join('');
     return `<div class="ph"><h2>${esc(titleOf(s))}</h2>${closeBtn()}</div>
     <div class="card" style="text-align:center"><div style="font-size:40px;font-weight:800">${m}/${n} – ${fmtPct(m,n)}</div><div class="mut small">${fmtDate(s.date)}${d?' · '+d+' min':''}</div></div>
+    ${rpSessCard(s)}
     ${s.plan?`<div class="card"><h3>Programme : ${esc(s.plan.name)}</h3>${s.plan.ex.map((e,i)=>{const st=exStats(s,i);return `<div class="br"><div class="t"><span>${i+1}. ${esc(exFull(e))}</span><span>${st.m}/${e.target} <em>(${fmtPct(st.m,st.n)})</em></span></div><div class="b"><i style="width:${Math.min(100,Math.round(100*st.m/e.target))}%"></i></div></div>`}).join('')}</div>`:''}
     <div class="card"><h3>Tirs (touchez pour modifier)</h3>${n?`<div class="dots wrap">${dots}</div>`:'<p class="mut small">Aucun tir.</p>'}
       ${isAct?'':`<div class="shots" style="margin-top:8px"><button class="btn" data-a="addshot" data-m="1" data-id="${s.id}">＋ Réussi</button><button class="btn" data-a="addshot" data-m="0" data-id="${s.id}">＋ Raté</button></div>`}</div>
@@ -2139,6 +2234,151 @@ function renderSheets(){
 }
 const openSheet=o=>{ui.sheets.push(o);renderSheets()};
 const closeSheet=()=>{const o=ui.sheets.pop();if(o&&o.k==='vtest')vtStop();refresh()};
+
+/* ========== Emploi du temps (cours + entraînements) : les créneaux météo évitent ces horaires ========== */
+const SC_DAYS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+const scId=()=>'s'+Math.random().toString(36).slice(2,9);
+const hm=t=>{const a=String(t||'0:0').split(':');return (+a[0]||0)*60+(+a[1]||0)};
+const fm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const fh=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
+function scDefault(){
+  const c=(d,s,e,t,x)=>({id:scId(),d,k:'c',s,e,t,x});
+  return {mc:20,me:45,dur:60,off:{c:[],e:[]},items:[
+    c(1,'08:58','09:53','Espagnol LV2','Chaib S. · salle 208'),c(1,'10:10','12:03','Gestion et finance','Sylla M. · salle 208'),
+    c(1,'13:00','15:07','Philosophie','Deniau G. · salle 102'),c(1,'15:10','17:03','Management, sciences de gestion et numériques','Sylla M. · salle 202'),
+    c(2,'08:58','09:53','Mathématiques','Valade L. · salle 125'),c(2,'10:10','12:03','Éducation physique et sportive','Maigre-Touchet O.'),
+    c(2,'13:00','15:07','Droit et économie','Saillet C. · salle 120'),
+    c(3,'08:00','08:55','Management, sciences de gestion et numériques','Sylla M. · salle 202'),c(3,'10:10','11:05','Mathématiques','Valade L. · salle 123'),
+    c(3,'11:08','12:03','Anglais LV1','Briand E. · salle 111'),
+    c(4,'08:00','08:55','Histoire-géo / Enseignement moral et civique (1 semaine sur 2)','Dupuis C. · salle 208'),c(4,'08:58','09:53','Mathématiques','Valade L. · salle 120'),
+    c(4,'10:10','12:03','Droit et économie','Saillet C. · salle 106'),c(4,'12:05','12:57','Accompagnement personnalisé','Saillet C. · salle 109'),
+    c(4,'13:58','15:07','Histoire-géographie','Dupuis C. · salle 208'),c(4,'15:10','16:05','Espagnol LV2','Chaib S. · salle 233'),
+    c(4,'16:08','17:03','Anglais LV1','Briand E., Jarno S. · salle 117'),
+    c(5,'08:00','08:55','Management, sciences de gestion et numériques','Sylla M. · salle 108'),c(5,'10:10','12:03','Droit et économie','Saillet C. · salle 106'),
+    c(5,'13:00','15:07','Gestion et finance','Sylla M. · salle 108'),
+    {id:scId(),d:3,k:'e',s:'19:30',e:'21:00',dep:'18:50',t:'Entraînement'},
+    {id:scId(),d:4,k:'e',s:'19:00',e:'20:30',dep:'18:30',t:'Entraînement'}
+  ]};
+}
+const SC=(()=>{
+  let o=null;
+  try{const c=JSON.parse(localStorage.getItem('mt_sched')||'null');
+    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
+  const fresh=!o;if(fresh)o=scDefault();
+  const n=new Date(),p=x=>String(x).padStart(2,'0'),today=n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
+  o.off.c=o.off.c.filter(d=>d>=today);o.off.e=o.off.e.filter(d=>d>=today);
+  if(fresh)try{localStorage.setItem('mt_sched',JSON.stringify(o))}catch(e){}
+  return o;
+})();
+const scSave=()=>{try{localStorage.setItem('mt_sched',JSON.stringify(SC))}catch(e){}};
+const scWd=day=>{const a=day.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).getDay()||7};
+
+/* Plages occupées d'un jour (en minutes depuis minuit), marges comprises. */
+function scBusy(day){
+  const wd=scWd(day),out=[];
+  for(const it of SC.items){
+    if(it.d!==wd)continue;
+    if(it.k==='c'){if(SC.off.c.includes(day))continue;out.push([hm(it.s)-SC.mc,hm(it.e)+SC.mc,it])}
+    else{if(SC.off.e.includes(day))continue;const dep=it.dep?hm(it.dep):hm(it.s)-30;out.push([dep-SC.me,hm(it.e),it])}
+  }
+  return out;
+}
+function scFree(day){
+  const busy=scBusy(day).map(b=>[Math.max(420,b[0]),Math.min(1260,b[1])]).sort((a,b)=>a[0]-b[0]),free=[];let cur=420;
+  for(const b of busy){if(b[0]>cur)free.push([cur,b[0]]);cur=Math.max(cur,b[1])}
+  if(cur<1260)free.push([cur,1260]);
+  return free.filter(f=>f[1]-f[0]>=SC.dur);
+}
+function scDayCard(day){
+  const wd=scWd(day),its=SC.items.filter(x=>x.d===wd).sort((a,b)=>hm(a.s)-hm(b.s));
+  const hasC=its.some(x=>x.k==='c'),hasE=its.some(x=>x.k==='e'),offC=SC.off.c.includes(day),offE=SC.off.e.includes(day);
+  let h=`<div class="card"><h3>📅 ${esc(wxDayName(day,true))} · cours et entraînement</h3>`;
+  if(!its.length)h+='<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>';
+  its.forEach(it=>{
+    const off=(it.k==='c'&&offC)||(it.k==='e'&&offE);
+    h+=`<div class="small" style="padding:3px 0${off?';text-decoration:line-through;opacity:.5':''}">${it.k==='e'?'🏀':'📚'} <b>${fh(hm(it.s))}–${fh(hm(it.e))}</b> ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}${it.k==='e'&&it.dep?' <span class="mut">(départ '+fh(hm(it.dep))+')</span>':''}</div>`;
+  });
+  const fr=scFree(day);
+  h+=`<p class="small" style="margin:8px 0 0"><b>Libre pour tirer :</b> ${fr.length?fr.map(f=>fh(f[0])+'–'+fh(f[1])).join(' · '):'aucun créneau assez long'}</p>`;
+  if(hasC)h+=`<button class="btn block" data-a="scoff" data-k="c" data-day="${day}" style="margin-top:8px">${offC?'✓ Pas de cours ce jour (annuler)':'Pas de cours ce jour'}</button>`;
+  if(hasE)h+=`<button class="btn block" data-a="scoff" data-k="e" data-day="${day}" style="margin-top:8px">${offE?'✓ Pas d’entraînement ce jour (annuler)':'Pas d’entraînement ce jour'}</button>`;
+  return h+`<button class="btn block" data-a="sc-open" style="margin-top:8px">✎ Modifier mon emploi du temps</button></div>`;
+}
+function scSheet(o){
+  const rowCss='width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit';
+  if(o.k==='sitem'){
+    const d=o.d,isE=d.k==='e';
+    return `<div class="ph"><h2>${d.id?'Modifier':'Ajouter'}</h2>${closeBtn()}</div>
+    <div class="card"><div class="seg"><button class="${!isE?'on':''}" data-a="sc-type" data-v="c">📚 Cours</button><button class="${isE?'on':''}" data-a="sc-type" data-v="e">🏀 Entraînement</button></div>
+    <label class="fld"><span>Jour</span><select data-c="sif" data-k="d">${SC_DAYS.map((n,i)=>`<option value="${i+1}"${+d.d===i+1?' selected':''}>${n}</option>`).join('')}</select></label>
+    <label class="fld"><span>Intitulé</span><input type="text" data-c="sif" data-k="t" value="${esc(d.t)}" placeholder="${isE?'Entraînement':'Mathématiques'}" autocomplete="off"></label>
+    <label class="fld"><span>Début</span><input type="time" data-c="sif" data-k="s" value="${esc(d.s)}"></label>
+    <label class="fld"><span>Fin</span><input type="time" data-c="sif" data-k="e" value="${esc(d.e)}"></label>
+    ${isE?`<label class="fld"><span>Départ de chez moi</span><input type="time" data-c="sif" data-k="dep" value="${esc(d.dep||'')}"></label>`
+         :`<label class="fld"><span>Salle / professeur (facultatif)</span><input type="text" data-c="sif" data-k="x" value="${esc(d.x||'')}" autocomplete="off"></label>`}</div>
+    <button class="btn pri block xl" data-a="sc-save">Enregistrer</button>${d.id?`<button class="btn block danger" data-a="sc-del">Supprimer</button>`:''}`;
+  }
+  const sel=(k,opts,cur)=>`<select data-c="scs" data-k="${k}">${opts.map(v=>`<option value="${v[0]}"${cur===v[0]?' selected':''}>${v[1]}</option>`).join('')}</select>`;
+  let h=`<div class="ph"><h2>Emploi du temps</h2>${closeBtn()}</div>
+  <div class="card"><h3>Réglages des créneaux</h3>
+  <label class="fld"><span>Durée d’une séance de tirs</span>${sel('dur',[[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],SC.dur)}</label>
+  <label class="fld"><span>Marge avant et après les cours</span>${sel('mc',[[0,'Aucune'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min']],SC.mc)}</label>
+  <label class="fld"><span>Préparation avant de partir à l’entraînement</span>${sel('me',[[0,'Aucune'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']],SC.me)}</label></div>`;
+  for(let d=1;d<=7;d++){
+    const its=SC.items.filter(x=>x.d===d).sort((a,b)=>hm(a.s)-hm(b.s));
+    h+=`<div class="card"><h3>${SC_DAYS[d-1]}</h3>`+(its.length?its.map(it=>`<button class="wxrow" data-a="sc-edit" data-id="${esc(it.id)}" style="${rowCss}"><span><b>${it.k==='e'?'🏀':'📚'} ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}</b><br><span class="mut small">${fh(hm(it.s))}–${fh(hm(it.e))}${it.k==='e'&&it.dep?' · départ '+fh(hm(it.dep)):''}${it.x?' · '+esc(it.x):''}</span></span><span class="mut">›</span></button>`).join(''):'<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>')
+      +`<button class="btn block" data-a="sc-add" data-day="${d}" style="margin-top:8px">＋ Ajouter</button></div>`;
+  }
+  return h+`<div class="card"><h3>Pronote</h3><p class="mut small" style="margin:0 0 8px">Pronote n’offre pas de connexion directe utilisable depuis une appli web. Si votre lycée active l’export, enregistrez votre emploi du temps au format iCal (.ics) puis importez-le ici : vos cours sont remplacés, vos entraînements restent.</p>
+  <button class="btn block" data-a="sc-ics">📥 Importer un fichier .ics</button><button class="btn block danger" data-a="sc-clear">Vider les cours</button></div>`;
+}
+
+/* ----- Import d'un fichier iCal (.ics), par exemple exporté depuis Pronote ----- */
+function scICSDate(key,val){
+  const m=/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?(Z)?$/.exec(String(val).trim());
+  if(!m||m[4]===undefined)return null;
+  const y=+m[1],mo=+m[2]-1,d=+m[3],h=+m[4],mi=+m[5];
+  if(m[7]){const dt=new Date(Date.UTC(y,mo,d,h,mi));return{y:dt.getFullYear(),mo:dt.getMonth(),d:dt.getDate(),h:dt.getHours(),mi:dt.getMinutes()}}
+  return{y,mo,d,h,mi};
+}
+function scParseICS(txt){
+  const L=String(txt).replace(/\r/g,'').replace(/\n[ \t]/g,'').split('\n'),ev=[],un=v=>v.replace(/\\n/gi,' ').replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\\\/g,'\\');let cur=null;
+  for(const ln of L){
+    if(ln==='BEGIN:VEVENT'){cur={};continue}
+    if(ln==='END:VEVENT'){if(cur&&cur.s&&cur.e)ev.push(cur);cur=null;continue}
+    if(!cur)continue;
+    const i=ln.indexOf(':');if(i<0)continue;
+    const key=ln.slice(0,i),val=ln.slice(i+1),name=key.split(';')[0];
+    if(name==='SUMMARY')cur.t=un(val);else if(name==='LOCATION')cur.x=un(val);
+    else if(name==='DTSTART')cur.s=scICSDate(key,val);else if(name==='DTEND')cur.e=scICSDate(key,val);
+  }
+  return ev;
+}
+function scImportICS(txt){
+  const ev=scParseICS(txt).filter(x=>x.s&&x.e&&x.s.d===x.e.d&&x.s.mo===x.e.mo&&(x.e.h*60+x.e.mi)>(x.s.h*60+x.s.mi));
+  if(!ev.length)return 0;
+  const monOf=(y,mo,d)=>{const dt=new Date(y,mo,d,12),wd=dt.getDay()||7;dt.setDate(dt.getDate()-(wd-1));return dt.getFullYear()*10000+dt.getMonth()*100+dt.getDate()};
+  const n=new Date(),nowMon=monOf(n.getFullYear(),n.getMonth(),n.getDate()),weeks={};
+  ev.forEach(x=>{const k=monOf(x.s.y,x.s.mo,x.s.d);(weeks[k]=weeks[k]||[]).push(x)});
+  const keys=Object.keys(weeks).map(Number).sort((a,b)=>a-b),pick=keys.find(k=>k>=nowMon&&weeks[k].length>=3)||keys[keys.length-1];
+  const items=[],seen=new Set();
+  weeks[pick].forEach(x=>{
+    const wd=new Date(x.s.y,x.s.mo,x.s.d,12).getDay()||7,s=fm(x.s.h*60+x.s.mi),e=fm(x.e.h*60+x.e.mi),t=(x.t||'Cours').slice(0,60),key=wd+s+e+t;
+    if(seen.has(key))return;seen.add(key);
+    const it={id:scId(),d:wd,k:'c',t,s,e};if(x.x)it.x=x.x.slice(0,40);items.push(it);
+  });
+  SC.items=SC.items.filter(i=>i.k==='e').concat(items);scSave();
+  return items.length;
+}
+(function(){
+  const fi=document.createElement('input');fi.type='file';fi.id='fics';fi.accept='.ics,text/calendar,text/plain';fi.hidden=true;document.body.appendChild(fi);
+  fi.addEventListener('change',async()=>{
+    const f=fi.files&&fi.files[0];if(!f)return;
+    try{const n=scImportICS(await f.text());toast(n?n+' cours importés (semaine type)':'Aucun cours trouvé dans ce fichier')}
+    catch(e){toast('Fichier illisible')}
+    fi.value='';renderSheets();refresh();
+  });
+})();
 
 /* ========== Météo (Open-Meteo, sans clé) + meilleurs horaires d'entraînement ========== */
 const WX={d:null,place:'',lat:null,lon:null,ts:0,loading:false,err:'',sel:0,q:''};
@@ -2190,7 +2430,7 @@ async function wxFetch(lat,lon,place){
   WX.loading=false;if(ui.tab==='meteo'||ui.tab==='accueil')refresh();
 }
 async function wxPlace(lat,lon){
-  try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat.toFixed(2)+'&longitude='+lon.toFixed(2)+'&localityLanguage=fr');
+  try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lon+'&localityLanguage=fr');
     const j=await r.json();return j.city||j.locality||j.principalSubdivision||''}catch(e){return ''}
 }
 function wxLocate(){
@@ -2238,32 +2478,46 @@ function wxNowHour(){
   const n=new Date(),p=x=>String(x).padStart(2,'0');
   return n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate())+'T'+p(n.getHours());
 }
-/* Meilleur créneau de 2 h pour chaque jour (entre 7 h et 22 h), du meilleur au moins bon. */
+function wxNow(){
+  const n=new Date(),p=x=>String(x).padStart(2,'0');
+  return {day:n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate()),min:Math.ceil((n.getHours()*60+n.getMinutes())/15)*15};
+}
+function wxWinScore(h,day,t0,t1){
+  const di=WX.d.dl.time.indexOf(day);if(di<0)return null;
+  let sum=0,n=0,mn=100;
+  for(let t=t0;t<t1;t+=15){const i=di*24+Math.floor(t/60);if(h.time[i]==null)return null;const s=wxScore(h,i);sum+=s;n++;if(s<mn)mn=s}
+  return n?Math.round(sum/n*0.7+mn*0.3):null;
+}
+/* Meilleur créneau de chaque jour (de 7 h à 21 h, par pas de 15 min), hors cours et entraînements, du meilleur au moins bon. */
 function wxBest(){
-  const h=WX.d.h,now=wxNowHour(),by={};
-  for(let i=0;i<h.time.length-1;i++){
-    if(h.time[i].slice(0,13)<now)continue;
-    const day=h.time[i].slice(0,10);if(day!==h.time[i+1].slice(0,10))continue;
-    const hr=+h.time[i].slice(11,13);if(hr<7||hr>20)continue;
-    const sc=Math.round((wxScore(h,i)+wxScore(h,i+1))/2);
-    if(!by[day]||sc>by[day].sc)by[day]={i,sc,day,hr};
+  const h=WX.d.h,now=wxNow(),dur=SC.dur,by={};
+  for(const day of WX.d.dl.time){
+    if(day<now.day)continue;
+    const busy=scBusy(day);
+    for(let t=420;t+dur<=1260;t+=15){
+      if(day===now.day&&t<now.min)continue;
+      if(busy.some(b=>t<b[1]&&t+dur>b[0]))continue;
+      const sc=wxWinScore(h,day,t,t+dur);if(sc==null)continue;
+      if(!by[day]||sc>by[day].sc)by[day]={day,t,e:t+dur,sc};
+    }
   }
   return Object.values(by).sort((a,b)=>b.sc-a.sc);
 }
 const wxLabel=s=>s>=80?'Idéal':s>=60?'Bon':s>=40?'Moyen':'Peu favorable';
 const wxColor=s=>s>=60?'var(--ok)':s>=40?'#d98a00':'var(--ko)';
-const wxWhen=b=>wxDayName(b.day)+' · '+b.hr+'h–'+(b.hr+2)+'h';
+const wxWhen=b=>wxDayName(b.day)+' · '+fh(b.t)+'–'+fh(b.e);
 function wxDetail(b){
-  const h=WX.d.h,i=b.i,r=k=>h[k][i]==null?0:h[k][i],T=Math.round((r('temperature_2m')+(h.temperature_2m[i+1]==null?r('temperature_2m'):h.temperature_2m[i+1]))/2);
-  const P=Math.max(h.precipitation_probability[i]||0,h.precipitation_probability[i+1]||0),W=Math.round(Math.max(h.wind_speed_10m[i]||0,h.wind_speed_10m[i+1]||0));
+  const h=WX.d.h,di=WX.d.dl.time.indexOf(b.day),ids=[];
+  for(let k=Math.floor(b.t/60);k<=Math.floor((b.e-1)/60);k++)ids.push(di*24+k);
+  const T=Math.round(ids.reduce((a,i)=>a+(h.temperature_2m[i]||0),0)/ids.length),P=Math.max(...ids.map(i=>h.precipitation_probability[i]||0)),W=Math.round(Math.max(...ids.map(i=>h.wind_speed_10m[i]||0)));
   const rain=P<=10?'sec':P<=40?'risque de pluie '+P+'%':'pluie probable '+P+'%';
-  return wxCode(h.weather_code[i],true)[0]+' '+T+'° · '+rain+' · vent '+W+' km/h';
+  return wxCode(h.weather_code[ids[0]],true)[0]+' '+T+'° · '+rain+' · vent '+W+' km/h';
 }
 function wxBestCard(){
   const L=wxBest();if(!L.length)return '';
   const chrono=L.slice().sort((a,b)=>a.day<b.day?-1:1),rows=chrono.slice(0,3),star=rows.reduce((a,b)=>b.sc>a.sc?b:a,rows[0]);
   const wk=L[0];if(!rows.includes(wk)&&wk.sc>=star.sc+10)rows.push(wk);
-  let h='<div class="card"><h3>🏀 Meilleurs horaires d’entraînement</h3><p class="mut small" style="margin:0 0 6px">En extérieur, créneaux de 2 h : douceur, sec, peu de vent, de jour.</p>';
+  let h='<div class="card"><h3>🏀 Meilleurs horaires d’entraînement</h3><p class="mut small" style="margin:0 0 6px">En extérieur, séances de '+SC.dur+' min entre vos cours et entraînements : douceur, sec, peu de vent, de jour.</p>';
   rows.forEach(b=>{
     const lbl=(b===star?'★ ':'')+esc(wxWhen(b))+(b===wk&&rows.indexOf(b)>=3?' (meilleur de la semaine)':'');
     h+=`<button class="wxrow" data-a="wxday" data-i="${WX.d.dl.time.indexOf(b.day)}" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit"><span><b>${lbl}</b><br><span class="mut small">${esc(wxDetail(b))}</span></span><span class="wxbadge" style="background:${wxColor(b.sc)}">${wxLabel(b.sc)} · ${b.sc}</span></button>`;
@@ -2281,7 +2535,7 @@ function wxChart(di,win){
   for(let k=0;k<24;k++){if(T[k]==null)continue;line+=(first==null?'M':'L')+x(k).toFixed(1)+' '+yT(T[k]).toFixed(1)+' ';if(first==null)first=k;last=k}
   const area=line+'L'+x(last).toFixed(1)+' 96 L'+x(first).toFixed(1)+' 96 Z';
   let g='';
-  if(win&&win.day===WX.d.dl.time[di])g+=`<rect x="${x(win.hr).toFixed(1)}" y="14" width="${(x(win.hr+2)-x(win.hr)).toFixed(1)}" height="86" rx="4" style="fill:var(--ok);opacity:.2"/>`;
+  if(win&&win.day===WX.d.dl.time[di]){const x0=x(Math.min(23,win.t/60)),x1=x(Math.min(23,win.e/60));g+=`<rect x="${x0.toFixed(1)}" y="14" width="${Math.max(2,x1-x0).toFixed(1)}" height="86" rx="4" style="fill:var(--ok);opacity:.2"/>`}
   g+=`<path d="${area}" style="fill:#4a90e2;opacity:.14"/><path d="${line}" style="fill:none;stroke:#4a90e2;stroke-width:2;stroke-linejoin:round"/>`;
   if(di===0&&Date.now()-WX.ts<2*3600e3){const nh=+WX.d.c.time.slice(11,13);g+=`<line x1="${x(nh).toFixed(1)}" y1="16" x2="${x(nh).toFixed(1)}" y2="100" style="stroke:var(--text);stroke-width:1;stroke-dasharray:3 3;opacity:.5"/>`}
   for(const k of [1,4,7,10,13,16,19,22]){
@@ -2305,13 +2559,14 @@ function viewMeteo(){
   const hum=Math.round(c.relative_humidity_2m),humL=hum<35?'Sec':hum<65?'Confortable':hum<85?'Humide':'Très humide';
   let h=`<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><div><b>${esc(WX.place||'Ma position')}</b><div class="mut small">${WX.loading?'Mise à jour…':'Mis à jour '+wxAgo()}</div></div><div style="display:flex;gap:4px"><button class="btn" data-a="wxlocate" aria-label="Ma position" style="min-height:40px;min-width:40px;padding:0 10px">📍</button><button class="btn" data-a="wxrefresh" aria-label="Actualiser" style="min-height:40px;min-width:40px;padding:0 10px">↻</button></div></div>`
     +`<div class="wxtop" style="margin-top:10px"><span style="font-size:52px;line-height:1">${ic}</span><span class="wxbig">${Math.round(c.temperature_2m)}<span style="font-size:24px;font-weight:600;vertical-align:top">°C</span></span><div><b style="font-size:17px">${esc(tx)}</b><div class="mut small">Max ${Math.round(dl.temperature_2m_max[0])}° · Min ${Math.round(dl.temperature_2m_min[0])}°</div><div class="mut small">Ressenti ${Math.round(c.apparent_temperature)}°</div></div></div></div>`;
-  h+=err+wxBestCard();
+  h+=err+wxBestCard()+wxPlanCard();
   h+='<div class="wxdays">';
   for(let i=0;i<dl.time.length;i++){
     h+=`<button class="wxday${i===sel?' on':''}" data-a="wxday" data-i="${i}">${esc(i===0?'Auj.':wxDayName(dl.time[i]))}<b>${wxCode(dl.weather_code[i],true)[0]}</b>${Math.round(dl.temperature_2m_max[i])}° <span style="font-weight:400">${Math.round(dl.temperature_2m_min[i])}°</span><br><span style="color:#4a90e2;font-weight:400">${dl.precipitation_probability_max[i]==null?'':dl.precipitation_probability_max[i]+'%'}</span></button>`;
   }
   h+='</div>';
   h+=`<div class="card"><h3>${esc(wxDayName(dl.time[sel],true))} · heure par heure</h3>${wxChart(sel,best.find(b=>b.day===dl.time[sel]))}<p class="mut small" style="margin:6px 0 0">Zone verte : meilleur créneau du jour · % : risque de pluie</p></div>`;
+  h+=scDayCard(dl.time[sel]);
   h+=`<div class="wxtiles" style="margin-bottom:12px"><div class="card"><h3>Vent</h3><div style="display:flex;align-items:center;gap:10px"><span style="display:inline-block;font-size:28px;line-height:1;transform:rotate(${Math.round((c.wind_direction_10m+180)%360)}deg)" aria-hidden="true">↑</span><div><b style="font-size:26px">${wind}</b> <span class="mut small">km/h</span></div></div><div class="mut small">Rafales ${gust} km/h · du ${dir}</div><div class="small" style="margin-top:6px"><b>Force ${bf}</b> (${esc(WX_BF[bf])})</div></div>`
     +`<div class="card"><h3>Humidité</h3><div><b style="font-size:26px">${hum}</b> <span class="mut small">%</span></div><div class="mut small">Point de rosée ${Math.round(c.dew_point_2m)}°</div><div class="small" style="margin-top:6px"><b>${humL}</b></div></div></div>`;
   const sr=dl.sunrise[sel].slice(11,16),ss=dl.sunset[sel].slice(11,16),mins=(+ss.slice(0,2)*60+ +ss.slice(3))-(+sr.slice(0,2)*60+ +sr.slice(3));
@@ -2326,6 +2581,290 @@ function wxHomeCard(){
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='wxq')WX.q=e.target.value});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='wxq'){e.preventDefault();wxSearch()}});
 setTimeout(()=>{if(WX.lat!=null&&Date.now()-WX.ts>30*60e3)wxFetch(WX.lat,WX.lon)},1500);
+
+/* ========== Analyse : bilans de séance, bilans semaine / mois, programme conseillé ========== */
+const RP_MINZ=5;      /* tirs minimum par zone ou type pour parler de point fort / faible (une séance) */
+const RP_MINP=8;      /* idem sur une période */
+const rpL=(t,c)=>({t,c:c||''});
+const rpP=p=>p+NB+'%';
+const rpS=d=>(d>0?'+':'')+d+' pt'+(Math.abs(d)>1?'s':'');
+const rpDec=x=>String(Math.round(x*10)/10).replace('.',',');
+function rpStreaks(shots){let a=0,b=0,ca=0,cb=0;for(const x of shots){if(x.m){ca++;cb=0;if(ca>a)a=ca}else{cb++;ca=0;if(cb>b)b=cb}}return{ok:a,ko:b}}
+function rpHalves(shots){
+  const n=shots.length;if(n<20)return null;
+  const h=Math.floor(n/2),a=shots.slice(0,h),b=shots.slice(h);
+  return{p1:pct(sumShots(a),a.length),p2:pct(sumShots(b),b.length)};
+}
+function rpGroup(shots,key,min){
+  const g=agg(shots.filter(x=>x[key]),x=>x[key]);
+  const arr=Object.keys(g).filter(k=>g[k].n>=min).map(k=>({k,n:g[k].n,m:g[k].m,p:pct(g[k].m,g[k].n)}));
+  arr.sort((a,b)=>b.p-a.p||b.n-a.n);
+  const best=arr[0]||null,worst=arr.length>=2&&arr[arr.length-1].p<arr[0].p?arr[arr.length-1]:null;
+  return{all:arr,best,worst};
+}
+const rpName=(key,k)=>key==='z'?ZONES[k]:TYPES[k];
+const rpGL=(key,g)=>rpName(key,g.k)+' : '+rpP(g.p)+' ('+g.m+'/'+g.n+')';
+function rpSig(s){let x=0;const str=s.shots.map(h=>(h.m?'1':'0')+(h.z||'-')+(h.ty||'-')).join(',');for(let i=0;i<str.length;i++)x=(x*31+str.charCodeAt(i))|0;return x}
+const rpKey=x=>x.date+'|'+String(x.createdAt||0).padStart(15,'0');
+function rpPrev(s){
+  return db.sessions.filter(x=>x!==s&&x.status==='done'&&x.kind===s.kind&&x.shots.length>=10&&rpKey(x)<rpKey(s)).sort((a,b)=>rpKey(a)<rpKey(b)?-1:1).slice(-10);
+}
+function rpDayStreak(){
+  const ds=new Set(db.sessions.filter(s=>s.shots.length).map(s=>s.date));
+  const d=new Date();d.setHours(12,0,0,0);
+  if(!ds.has(isoOf(d)))d.setDate(d.getDate()-1);
+  let c=0;while(ds.has(isoOf(d))){c++;d.setDate(d.getDate()-1)}
+  return c;
+}
+/* Meilleur moment de la journée pour le pourcentage (tous les tirs datés). */
+function rpSlot(){
+  const B=[{k:'le matin',n:0,m:0},{k:'l’après-midi',n:0,m:0},{k:'le soir',n:0,m:0}];
+  for(const s of db.sessions)for(const h of s.shots){if(!h.t)continue;const hr=new Date(h.t).getHours(),b=B[hr<12?0:hr<18?1:2];b.n++;b.m+=h.m}
+  const ok=B.filter(b=>b.n>=20).map(b=>({k:b.k,n:b.n,p:pct(b.m,b.n)})).sort((a,b)=>b.p-a.p);
+  if(ok.length<2||ok[0].p-ok[ok.length-1].p<4)return null;
+  return rpP(ok[0].p)+' '+ok[0].k+' ('+ok[0].n+' tirs) contre '+rpP(ok[ok.length-1].p)+' '+ok[ok.length-1].k+' ('+ok[ok.length-1].n+' tirs)';
+}
+function rpGoalLines(shotsAll,minN,label){
+  const out=[];
+  for(const g of db.goals){
+    const sc=shotsAll.filter(x=>g.scope==='all'||x.ty===g.scope),n=sc.length,m=sumShots(sc),gs=goalStats(g);
+    let t=GSCOPE[g.scope]+' (objectif '+rpP(g.target)+') : ';
+    if(n>=minN){const p=pct(m,n),d=p-g.target;t+=rpP(p)+' '+label+(d>=0?' ✓ atteint':' · '+Math.abs(d)+' pt'+(Math.abs(d)>1?'s':'')+' en dessous');out.push(rpL(t,d>=0?'ok':''))}
+    else{t+='pas assez de tirs '+label+' ('+n+')';out.push(rpL(t))}
+    if(gs.pl!=null)out.push(rpL('↳ sur tes '+gs.nl+' derniers tirs : '+rpP(gs.pl)+(gs.pl>=g.target?' ✓':'')));
+  }
+  return out;
+}
+
+/* ---- Bilan d'une séance ---- */
+function rpBuild(s){
+  const shots=s.shots,n=shots.length,m=sumShots(shots),p=pct(m,n),dur=durMinOf(s),sec=[];
+  const sum=[rpL(m+'/'+n+' · '+rpP(p)+' de réussite')];
+  if(dur)sum.push(rpL(dur+' min · '+rpDec(n/dur)+' tirs par minute'));
+  if(s.plan){let ok=0;s.plan.ex.forEach((e,i)=>{if(exStats(s,i).m>=e.target)ok++});sum.push(rpL('Programme « '+s.plan.name+' » : '+ok+'/'+s.plan.ex.length+' objectifs atteints'))}
+  if(n<10)sum.push(rpL('Séance courte (moins de 10 tirs) : à prendre avec prudence.'));
+  sec.push({t:'📊 Résumé',l:sum});
+  const gz=rpGroup(shots,'z',RP_MINZ),gt=rpGroup(shots,'ty',RP_MINZ),hasZ=shots.some(x=>x.z),hasT=shots.some(x=>x.ty);
+  const good=[],work=[];
+  if(gz.best)good.push(rpL('Meilleure zone — '+rpGL('z',gz.best),'ok'));
+  if(gt.best&&gt.all.length>=2)good.push(rpL('Meilleur type de tir — '+rpGL('ty',gt.best),'ok'));
+  if(!good.length&&hasZ&&!gz.best)good.push(rpL('Pas assez de tirs par zone pour conclure (minimum '+RP_MINZ+').'));
+  if(!good.length&&!hasZ&&gt.best)good.push(rpL('Type de tir — '+rpGL('ty',gt.best)));
+  if(gz.worst)work.push(rpL('Zone la plus faible — '+rpGL('z',gz.worst),'ko'));
+  if(gt.worst)work.push(rpL('Type de tir le plus faible — '+rpGL('ty',gt.worst),'ko'));
+  if(!hasZ&&!hasT)work.push(rpL('Aucune zone ni type de tir enregistré : activez le mode détaillé pour savoir où progresser.'));
+  if(good.length)sec.push({t:'💪 Points forts',l:good});
+  if(work.length)sec.push({t:'🎯 À travailler',l:work});
+  const sk=rpStreaks(shots);
+  sec.push({t:'🔥 Séries',l:[rpL('Plus longue série de réussis : '+sk.ok,sk.ok>=5?'ok':''),rpL('Plus longue série de ratés : '+sk.ko,sk.ko>=5?'ko':'')]});
+  const prev=rpPrev(s),cmp=[];let dPrev=null;
+  if(prev.length){
+    const pt=prev.reduce((a,x)=>a+x.shots.length,0),pm=prev.reduce((a,x)=>a+sumShots(x.shots),0),pp=pct(pm,pt);dPrev=p-pp;
+    cmp.push(rpL((dPrev>=2?'En hausse':dPrev<=-2?'En baisse':'Stable')+' : '+rpS(dPrev)+' par rapport à ta moyenne ('+rpP(pp)+' sur '+prev.length+' séance'+(prev.length>1?'s':'')+' précédente'+(prev.length>1?'s':'')+(s.kind==='match'?' de match':' d’entraînement')+')',dPrev>=2?'ok':dPrev<=-2?'ko':''));
+  }else cmp.push(rpL('Pas encore de séance précédente comparable (10 tirs minimum).'));
+  sec.push({t:'📈 Comparaison',l:cmp});
+  const hv=rpHalves(shots),fat=[];let dF=null;
+  if(hv){dF=hv.p2-hv.p1;fat.push(rpL('1re moitié : '+rpP(hv.p1)+' → 2e moitié : '+rpP(hv.p2)+' ('+rpS(dF)+') · '+(dF<=-8?'baisse en fin de séance, signe de fatigue':dF>=8?'tu montes en puissance':'adresse stable'),dF<=-8?'ko':dF>=8?'ok':''))}
+  else fat.push(rpL('Pas assez de tirs (20 minimum) pour mesurer la fatigue.'));
+  sec.push({t:'😮‍💨 Fatigue',l:fat});
+  if(db.goals.length)sec.push({t:'🏁 Objectifs',l:rpGoalLines(shots,RP_MINZ,'cette séance')});
+  const rec=[],others=db.sessions.filter(x=>x!==s&&x.status==='done');
+  if(n>=20){const bp=others.filter(x=>x.shots.length>=20).map(x=>pct(sumShots(x.shots),x.shots.length));if(bp.length&&p>Math.max(...bp))rec.push(rpL('🏆 Record : meilleur pourcentage sur une séance ('+rpP(p)+')','ok'))}
+  let bs=0;for(const x of others){const r=rpStreaks(x.shots).ok;if(r>bs)bs=r}
+  if(others.length&&sk.ok>bs&&sk.ok>=5)rec.push(rpL('🏆 Record : plus longue série de réussis ('+sk.ok+')','ok'));
+  if(rec.length)sec.push({t:'🏆 Records',l:rec});
+  const adv=[];
+  if(dF!=null&&dF<=-10)adv.push('Ta réussite baisse en fin de séance : fais une pause à mi-séance ou des séries plus courtes pour garder la qualité.');
+  const weak=gz.worst||gt.worst;
+  if(weak&&weak.p<=p-10){const key=gz.worst?'z':'ty';adv.push('Prochaine séance : ajoute une série de 10 tirs en « '+rpName(key,weak.k)+' » (actuellement '+rpP(weak.p)+') avant le reste.')}
+  if(sk.ko>=5)adv.push('Série de '+sk.ko+' ratés : après 2 ratés de suite, respire et refais exactement la même routine avant de tirer.');
+  for(const g of db.goals){if(adv.length>=2)break;const sc=shots.filter(x=>g.scope==='all'||x.ty===g.scope);if(sc.length>=RP_MINZ){const pp=pct(sumShots(sc),sc.length);if(pp<g.target&&g.target-pp<=10)adv.push('Il ne te manque que '+(g.target-pp)+' point'+(g.target-pp>1?'s':'')+' pour ton objectif « '+GSCOPE[g.scope]+' » : insiste dessus.')}}
+  if(!hasZ&&!hasT&&adv.length<2)adv.push('Active le mode détaillé : tu verras ta zone la plus faible et pourras la travailler.');
+  if(!adv.length)adv.push(dPrev!=null&&dPrev>=2?'Belle séance : répète le même programme pour confirmer cette progression.':'Garde la même routine et vise la régularité : 2 à 3 séances par semaine.');
+  sec.push({t:'💡 Conseils pour la prochaine séance',l:adv.slice(0,2).map(t=>rpL(t))});
+  return{v:1,at:Date.now(),n,m,sig:rpSig(s),sec};
+}
+function rpFor(s){
+  if(!s.shots.length)return null;
+  const isAct=s.id===db.activeId&&s.status!=='done';
+  if(isAct)return null;
+  if(!s.report||s.report.n!==s.shots.length||s.report.sig!==rpSig(s)){s.report=rpBuild(s);save()}
+  return s.report;
+}
+function rpHTML(sec,title,id){
+  return `<div class="card rp"><h3>${esc(title)}</h3>`+sec.map(x=>`<h4>${esc(x.t)}</h4>`+x.l.map(l=>`<p${l.c?` class="${l.c}"`:''}>${esc(l.t)}</p>`).join('')).join('')
+    +(id?`<button class="btn block" data-a="rpcopy" data-id="${esc(id)}" style="margin-top:12px">📋 Copier le bilan</button>`:'')+'</div>';
+}
+const rpText=(sec,title)=>title+'\n'+sec.map(x=>'\n'+x.t+'\n'+x.l.map(l=>'- '+l.t.trim()).join('\n')).join('\n');
+function rpSessCard(s){
+  const rep=rpFor(s);if(!rep)return '';
+  return rpHTML(rep.sec,s.kind==='match'?'📝 Bilan du match':'📝 Bilan de la séance',s.id);
+}
+
+/* ---- Bilan semaine / mois ---- */
+function blRange(mode,off){
+  const t=new Date();t.setHours(12,0,0,0);
+  const f=(d,o)=>d.toLocaleDateString('fr-FR',o);
+  if(mode==='week'){
+    const d=new Date(t);d.setDate(d.getDate()-(d.getDay()+6)%7+off*7);
+    const e=new Date(d);e.setDate(e.getDate()+6);
+    return{from:isoOf(d),to:isoOf(e),days:7,label:'Semaine du '+f(d,{day:'numeric',month:'short'})+' au '+f(e,{day:'numeric',month:'short'})};
+  }
+  const d=new Date(t.getFullYear(),t.getMonth()+off,1,12),e=new Date(d.getFullYear(),d.getMonth()+1,0,12),l=f(d,{month:'long',year:'numeric'});
+  return{from:isoOf(d),to:isoOf(e),days:e.getDate(),label:l.charAt(0).toUpperCase()+l.slice(1)};
+}
+const blSess=r=>db.sessions.filter(s=>s.date>=r.from&&s.date<=r.to&&s.shots.length&&!(s.id===db.activeId&&s.status!=='done'));
+function blAgg(sessions){
+  const shots=[],h1=[],h2=[];let ok=0,ko=0,dur=0;
+  for(const s of sessions){
+    const sk=rpStreaks(s.shots);ok=Math.max(ok,sk.ok);ko=Math.max(ko,sk.ko);dur+=durMinOf(s)||0;
+    if(s.shots.length>=20){const h=Math.floor(s.shots.length/2);h1.push(...s.shots.slice(0,h));h2.push(...s.shots.slice(h))}
+    shots.push(...s.shots);
+  }
+  return{shots,n:shots.length,m:sumShots(shots),ok,ko,dur,f:h1.length>=20?{p1:pct(sumShots(h1),h1.length),p2:pct(sumShots(h2),h2.length)}:null};
+}
+function blBuild(mode,off){
+  const r=blRange(mode,off),ss=blSess(r),A=blAgg(ss);
+  if(!ss.length)return{r,empty:true,sec:[]};
+  const p=pct(A.m,A.n),sec=[],tr=ss.filter(s=>s.kind==='training'),ma=ss.filter(s=>s.kind==='match'),At=blAgg(tr),Am=blAgg(ma);
+  const sum=[rpL(ss.length+' séance'+(ss.length>1?'s':'')+' · '+A.m+'/'+A.n+' tirs · '+rpP(p)+' de réussite')];
+  if(A.dur)sum.push(rpL(A.dur+' min de tir · '+rpDec(A.n/A.dur)+' tirs par minute'));
+  sec.push({t:'📊 Résumé',l:sum});
+  sec.push({t:'🏀 Entraînements et matchs',l:[
+    rpL('Entraînements : '+(tr.length?tr.length+' séance'+(tr.length>1?'s':'')+' · '+At.n+' tirs · '+rpP(pct(At.m,At.n)):'aucun')),
+    rpL('Matchs : '+(ma.length?ma.length+' · '+Am.n+' tirs · '+rpP(pct(Am.m,Am.n)):'aucun'))]});
+  const gz=rpGroup(A.shots,'z',RP_MINP),gt=rpGroup(A.shots,'ty',RP_MINP),good=[],work=[];
+  if(gz.best)good.push(rpL('Meilleure zone — '+rpGL('z',gz.best),'ok'));
+  if(gt.best&&gt.all.length>=2)good.push(rpL('Meilleur type de tir — '+rpGL('ty',gt.best),'ok'));
+  if(gz.worst)work.push(rpL('Zone la plus faible — '+rpGL('z',gz.worst),'ko'));
+  if(gt.worst)work.push(rpL('Type de tir le plus faible — '+rpGL('ty',gt.worst),'ko'));
+  if(!A.shots.some(x=>x.z||x.ty))work.push(rpL('Aucune zone ni type enregistré : activez le mode détaillé.'));
+  else if(!good.length&&!work.length)work.push(rpL('Pas assez de tirs par zone pour conclure (minimum '+RP_MINP+').'));
+  if(good.length)sec.push({t:'💪 Points forts',l:good});
+  if(work.length)sec.push({t:'🎯 À travailler',l:work});
+  sec.push({t:'🔥 Séries (sur une séance)',l:[rpL('Plus longue série de réussis : '+A.ok,A.ok>=5?'ok':''),rpL('Plus longue série de ratés : '+A.ko,A.ko>=5?'ko':'')]});
+  const pr=blAgg(blSess(blRange(mode,off-1))),ev=[];let dE=null;
+  if(pr.n>=10&&A.n>=10){dE=p-pct(pr.m,pr.n);ev.push(rpL((dE>=2?'En hausse':dE<=-2?'En baisse':'Stable')+' : '+rpS(dE)+' par rapport à '+(mode==='week'?'la semaine précédente':'le mois précédent')+' ('+rpP(pct(pr.m,pr.n))+' sur '+pr.n+' tirs)',dE>=2?'ok':dE<=-2?'ko':''))}
+  else ev.push(rpL('Pas assez de tirs '+(mode==='week'?'la semaine':'le mois')+' précédent'+(mode==='week'?'e':'')+' pour comparer.'));
+  if(pr.n>=10&&A.n>=10)ev.push(rpL('Volume : '+A.n+' tirs contre '+pr.n+' ('+(A.n>=pr.n?'+':'')+Math.round(100*(A.n-pr.n)/pr.n)+NB+'%)'));
+  sec.push({t:'📈 Évolution',l:ev});
+  if(A.f){const d=A.f.p2-A.f.p1;sec.push({t:'😮‍💨 Fatigue',l:[rpL('1re moitié des séances : '+rpP(A.f.p1)+' → 2e moitié : '+rpP(A.f.p2)+' ('+rpS(d)+')',d<=-8?'ko':d>=8?'ok':'')]})}
+  const ds=[...new Set(ss.map(s=>s.date))].sort();let run=1,best=1;
+  for(let i=1;i<ds.length;i++){const dd=(parseISO(ds[i])-parseISO(ds[i-1]))/864e5;run=Math.round(dd)===1?run+1:1;if(run>best)best=run}
+  const reg=[rpL('Jours d’entraînement : '+ds.length+' sur '+r.days+(mode==='week'?'':' jours')),rpL('Plus longue suite de jours consécutifs : '+best)];
+  if(off===0){const st=rpDayStreak();if(st>=2)reg.push(rpL('Série en cours : '+st+' jours de suite 🔥','ok'))}
+  sec.push({t:'📅 Régularité',l:reg});
+  if(db.goals.length)sec.push({t:'🏁 Objectifs',l:rpGoalLines(A.shots,10,mode==='week'?'cette semaine':'ce mois-ci')});
+  const rec=[],pool=ss.filter(s=>s.shots.length>=10).sort((a,b)=>sumShots(b.shots)/b.shots.length-sumShots(a.shots)/a.shots.length);
+  if(pool[0])rec.push(rpL('Meilleure séance : '+rpP(pct(sumShots(pool[0].shots),pool[0].shots.length))+' ('+sumShots(pool[0].shots)+'/'+pool[0].shots.length+') le '+fmtDate(pool[0].date)));
+  const bs=bestStreakAll();if(bs&&A.ok>=bs&&A.ok>=5)rec.push(rpL('🏆 Record personnel : série de '+A.ok+' réussis cette période','ok'));
+  const sl=rpSlot();if(sl)rec.push(rpL('🕒 Meilleur moment (toutes séances) : '+sl));
+  if(rec.length)sec.push({t:'⭐ Repères',l:rec});
+  const adv=[];
+  if(gz.worst)adv.push('Cible la zone « '+ZONES[gz.worst.k]+' » ('+rpP(gz.worst.p)+') : 10 tirs à chaque début de séance.');
+  else if(gt.worst)adv.push('Travaille le type « '+TYPES[gt.worst.k]+' » ('+rpP(gt.worst.p)+') en priorité.');
+  if(A.f&&A.f.p2-A.f.p1<=-8)adv.push('Ta réussite chute en fin de séance : raccourcis les séances ou ajoute une pause.');
+  if(mode==='week'&&ds.length<2&&adv.length<2)adv.push('Vise au moins 2 séances par semaine pour progresser régulièrement.');
+  if(dE!=null&&dE<=-3&&adv.length<2)adv.push('Petite baisse : reviens aux lancers francs et aux tirs près du panier pour retrouver la confiance.');
+  if(!adv.length)adv.push('Continue sur ce rythme et garde la même routine de tir.');
+  sec.push({t:'💡 Conseils',l:adv.slice(0,2).map(t=>rpL(t))});
+  return{r,empty:false,sec};
+}
+function blCard(){
+  const b=ui.bl||(ui.bl={mode:'week',off:0}),res=blBuild(b.mode,b.off);
+  const sb=(v,l)=>`<button class="${b.mode===v?'on':''}" data-a="blmode" data-v="${v}">${l}</button>`;
+  let h=`<div class="card"><h3>📝 Bilan</h3><div class="seg">${sb('week','Semaine')}${sb('month','Mois')}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px"><button class="btn ico" data-a="bloff" data-v="-1" aria-label="Période précédente">‹</button><b style="text-align:center">${esc(res.r.label)}</b><button class="btn ico" data-a="bloff" data-v="1" aria-label="Période suivante"${b.off>=0?' disabled':''}>›</button></div></div>`;
+  if(res.empty)return h+`<div class="card mut" style="text-align:center">Aucune séance sur cette période.</div>`;
+  return h+rpHTML(res.sec,res.r.label,'bl');
+}
+
+/* ---- Programme conseillé selon la météo ---- */
+function wxCond(b){
+  const h=WX.d.h,di=WX.d.dl.time.indexOf(b.day),ids=[];
+  for(let k=Math.floor(b.t/60);k<=Math.floor((b.e-1)/60);k++)ids.push(di*24+k);
+  const av=a=>a.reduce((x,y)=>x+y,0)/a.length,mx=a=>Math.max(...a);
+  return{T:av(ids.map(i=>h.temperature_2m[i]||0)),W:mx(ids.map(i=>h.wind_speed_10m[i]||0)),G:mx(ids.map(i=>h.wind_gusts_10m[i]||0)),
+    P:mx(ids.map(i=>h.precipitation_probability[i]||0)),mm:mx(ids.map(i=>h.precipitation[i]||0)),H:av(ids.map(i=>h.relative_humidity_2m[i]||0)),
+    code:mx(ids.map(i=>h.weather_code[i]||0)),day:ids.every(i=>h.is_day[i])};
+}
+function wxPlanFeat(p){
+  let tot=0,t3=0,tft=0,tin=0;const zones={};
+  for(const e of p.ex){
+    const w=+e.target||1,z=e.zone||null,ty=e.ty||(z?defTypeForZone(z):null);tot+=w;
+    const is3=ty==='3'||(z&&ZT[z]&&ZT[z][0]==='3'),isFt=ty==='ft'||z==='ft';
+    if(is3)t3+=w;else if(isFt)tft+=w;else tin+=w;
+    if(z)zones[z]=(zones[z]||0)+w;
+  }
+  return{tot,s3:tot?t3/tot:0,sft:tot?tft/tot:0,sin:tot?tin/tot:0,zones};
+}
+/* Zone la plus faible sur les ~300 derniers tirs (au moins 8 tirs, au moins 2 zones comparées). */
+function wxWeakZone(){
+  const all=[];for(const s of [...db.sessions].sort((a,b)=>rpKey(a)<rpKey(b)?-1:1))for(const h of s.shots)if(h.z)all.push(h);
+  const g=rpGroup(all.slice(-300),'z',8);return g.worst;
+}
+function wxPlanCard(){
+  const day=WX.d.dl.time[Math.max(0,Math.min(6,WX.sel|0))],Lb=wxBest();let b=Lb.find(x=>x.day===day),fb='';
+  const head='<div class="card"><h3>🎯 Programme conseillé</h3>';
+  if(!b){
+    b=Lb.filter(x=>x.day>day).sort((p,q)=>p.day<q.day?-1:1)[0]||Lb.slice().sort((p,q)=>p.day<q.day?-1:1)[0];
+    if(!b)return head+'<p class="mut small" style="margin:0">Aucun créneau libre ces prochains jours (cours et entraînements).</p></div>';
+    fb='<p class="mut small" style="margin:0 0 6px">Pas de créneau libre ce jour-là : voici le prochain disponible.</p>';
+  }
+  const c=wxCond(b),T=Math.round(c.T),W=Math.round(c.W);
+  const storm=c.code>=95,rain=storm||c.P>=60||c.mm>=0.3||(c.code>=51&&c.code!==45&&c.code!==48),windy=c.W>=25||c.G>=40,cold=c.T<8,hot=c.T>=30;
+  const ideal=!rain&&!windy&&!cold&&!hot&&c.day&&c.T>=12&&c.W<15;
+  const sub=fb+`<p class="mut small" style="margin:0 0 8px">Pour ${esc(wxWhen(b))} · ${esc(wxDetail(b))}</p>`;
+  const plans=db.plans.filter(p=>p.ex&&p.ex.length);
+  const weak=wxWeakZone(),notes=[];
+  if(!c.day)notes.push('🌙 Il fera nuit à ce moment : il te faut un terrain éclairé.');
+  if(hot)notes.push('🥵 Forte chaleur : hydrate-toi et raccourcis la séance.');
+  if(c.H>=90&&c.T<12&&!rain)notes.push('💧 Air très humide : le ballon et le sol peuvent être glissants.');
+  const btn=(p,label)=>`<button class="btn pri block" data-a="wxplan" data-id="${esc(p.id)}" style="margin-top:10px">${label||'▶ Lancer ce programme'}</button>`;
+  const noteHtml=notes.map(t=>`<p class="small" style="margin:6px 0 0">${esc(t)}</p>`).join('');
+  if(storm)return head+sub+`<p style="margin:0"><b>⛈ Orage prévu : reste à l’abri.</b> Repos ou séance en salle uniquement.</p>${noteHtml}</div>`;
+  /* notation de chaque programme selon les conditions */
+  const feats=plans.map(p=>({p,f:wxPlanFeat(p)})),maxTot=Math.max(1,...feats.map(x=>x.f.tot));
+  const weakOk=weak&&!(windy&&ZT[weak.k]&&ZT[weak.k][0]==='3');
+  for(const x of feats){
+    const f=x.f;let s=0;
+    if(rain||ideal||(!windy&&!cold)){}   /* conditions neutres : on compare surtout la zone faible */
+    if(windy){s-=f.s3*60;s+=(f.sft+f.sin)*20}
+    if(cold){s-=(f.tot/maxTot)*25;s+=(f.sft+f.sin)*15}
+    if(ideal){s+=f.s3*10+(f.tot/maxTot)*20}
+    if(rain){s-=(f.tot/maxTot)*10}
+    if(weakOk&&f.zones[weak.k]){s+=30*f.zones[weak.k]/f.tot*(ideal?1.2:1)}
+    x.s=s;
+  }
+  feats.sort((a,b)=>b.s-a.s);
+  const top=feats[0];
+  if(rain){
+    let t=`<p style="margin:0"><b>🌧 Pluie ${c.P>=60?'probable ('+Math.round(c.P)+NB+'%)':'prévue'} : séance en salle conseillée, sinon repos.</b></p>`;
+    if(top)t+=`<p class="small" style="margin:8px 0 0">Si tu as une salle : « ${esc(top.p.name)} »${weakOk&&top.f.zones[weak.k]?' (travaille ta zone la plus faible : '+esc(ZONES[weak.k])+')':''}.</p>`+btn(top.p,'▶ Préparer ce programme');
+    return head+sub+t+noteHtml+'</div>';
+  }
+  if(!plans.length){
+    let g;
+    if(windy)g=`Vent ${W} km/h : les tirs à 3 points seront perturbés. Privilégie les lancers francs, la raquette et la mi-distance.`;
+    else if(cold)g=`${T}° : séance courte, échauffement conseillé (poignets, épaules, jambes), tirs près du panier et lancers francs.`;
+    else if(ideal)g=`Conditions idéales (${T}°, vent ${W} km/h) : séance complète avec des tirs à 3 points.`;
+    else g=`Conditions correctes (${T}°, vent ${W} km/h) : alternez lancers francs, mi-distance et 3 points.`;
+    return head+sub+`<p style="margin:0">${esc(g)}</p>${noteHtml}<p class="mut small" style="margin:8px 0 0">Tu n’as pas encore de programme : crée-en un pour recevoir une recommandation précise.</p><button class="btn block" data-a="plans" style="margin-top:10px">📋 Créer un programme</button></div>`;
+  }
+  let why;
+  if(windy){
+    if(top.f.s3>0.4){
+      return head+sub+`<p style="margin:0"><b>💨 Vent ${W} km/h : les tirs à 3 points seront perturbés.</b></p><p class="small" style="margin:6px 0 0">Aucun de tes programmes n’évite les 3 points : fais plutôt une séance libre (lancers francs, raquette, mi-distance).</p>${noteHtml}<button class="btn block" data-a="plans" style="margin-top:10px">📋 Créer un programme sans 3 pts</button></div>`;
+    }
+    why=`Vent ${W} km/h : les tirs à 3 points seront perturbés, ce programme privilégie lancers francs, raquette et mi-distance.`;
+  }else if(cold)why=`${T}° : programme court (${top.f.tot} paniers à réussir), près du panier. Échauffe-toi 10 min avant (poignets, épaules, jambes).`;
+  else if(ideal)why=`Conditions idéales (${T}°, vent ${W} km/h) : ${top.f.tot>=maxTot?'le programme le plus complet':'un programme complet'}${top.f.s3>0.3?', avec des tirs à 3 points':''}.`;
+  else why=`Conditions correctes (${T}°, vent ${W} km/h) : programme adapté.`;
+  let t=`<p style="margin:0"><b>${esc(top.p.name)}</b> · ${top.p.ex.length} exercice${top.p.ex.length>1?'s':''} · ${top.f.tot} paniers à réussir</p><p class="small" style="margin:6px 0 0">${esc(why)}</p>`;
+  if(weakOk&&top.f.zones[weak.k])t+=`<p class="small" style="margin:6px 0 0">Ta zone la plus faible récemment : ${esc(ZONES[weak.k])} (${rpP(weak.p)} sur ${weak.n} tirs) — ce programme la travaille.</p>`;
+  else if(weak&&!weakOk)t+=`<p class="small" style="margin:6px 0 0">Zone faible à reporter (peu de vent) : ${esc(ZONES[weak.k])} (${rpP(weak.p)}).</p>`;
+  return head+sub+t+noteHtml+btn(top.p)+'</div>';
+}
 
 /* ========== Rendu principal ========== */
 const TITLES={accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
@@ -2444,6 +2983,35 @@ const A={
   wxlocate(){wxLocate()},
   wxrefresh(){if(WX.lat!=null)wxFetch(WX.lat,WX.lon);else wxLocate()},
   wxsearch(){wxSearch()},
+  wxplan(el){
+    if(active()){toast('Termine la session en cours avant de lancer un programme');return}
+    ui.form.kind='training';ui.form.plan=el.dataset.id;ui.tab='saisie';refresh();
+    const pl=planById(el.dataset.id);toast('Programme sélectionné'+(pl?' : '+pl.name:''));
+  },
+  blmode(el){const b=ui.bl||(ui.bl={mode:'week',off:0});b.mode=el.dataset.v;b.off=0;refresh()},
+  bloff(el){const b=ui.bl||(ui.bl={mode:'week',off:0});b.off=Math.min(0,b.off+(+el.dataset.v||0));refresh()},
+  rpcopy(el){
+    let txt='';
+    if(el.dataset.id==='bl'){const b=ui.bl||{mode:'week',off:0},r=blBuild(b.mode,b.off);txt=rpText(r.sec,'Bilan – '+r.r.label)}
+    else{const s=sessById(el.dataset.id);const rep=s&&rpFor(s);if(rep)txt=rpText(rep.sec,'Bilan – '+titleOf(s)+' ('+fmtDate(s.date)+')')}
+    if(!txt)return;
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Bilan copié ✓'),()=>toast('Copie impossible sur cet appareil'));
+  },
+  'sc-open'(){openSheet({k:'sched'})},
+  'sc-add'(el){openSheet({k:'sitem',d:{id:null,d:+el.dataset.day||1,k:'c',t:'',s:'08:00',e:'09:00',dep:'',x:''}})},
+  'sc-edit'(el){const it=SC.items.find(x=>x.id===el.dataset.id);if(it)openSheet({k:'sitem',d:Object.assign({dep:'',x:''},it)})},
+  'sc-type'(el){const o=topSheet();if(o&&o.d){o.d.k=el.dataset.v;renderSheets()}},
+  'sc-save'(){const o=topSheet();if(!o||!o.d)return;const d=o.d;
+    if(!/^\d\d:\d\d$/.test(d.s||'')||!/^\d\d:\d\d$/.test(d.e||'')||hm(d.e)<=hm(d.s)){toast('Vérifiez l’heure de début et de fin');return}
+    const it={id:d.id||scId(),d:+d.d||1,k:d.k==='e'?'e':'c',t:String(d.t||'').trim().slice(0,60),s:d.s,e:d.e};
+    if(it.k==='e'&&/^\d\d:\d\d$/.test(d.dep||''))it.dep=d.dep;
+    if(it.k==='c'&&d.x)it.x=String(d.x).trim().slice(0,40);
+    const i=SC.items.findIndex(x=>x.id===it.id);if(i<0)SC.items.push(it);else SC.items[i]=it;
+    scSave();closeSheet()},
+  'sc-del'(){const o=topSheet();if(!o||!o.d)return;SC.items=SC.items.filter(x=>x.id!==o.d.id);scSave();closeSheet()},
+  'sc-ics'(){const f=$('#fics');if(f)f.click()},
+  'sc-clear'(){if(confirm('Supprimer tous les cours ? (les entraînements sont conservés)')){SC.items=SC.items.filter(i=>i.k==='e');scSave();refresh()}},
+  scoff(el){const a=SC.off[el.dataset.k],day=el.dataset.day,i=a.indexOf(day);if(i<0)a.push(day);else a.splice(i,1);scSave();refresh()},
   'td-add'(){const v=String(ui.tdt||'').trim();if(!v)return;db.todos.push({id:uid(),text:v,done:false,pr:0,created:Date.now()});ui.tdt='';save();refresh();const i=$('#tdin');if(i)i.focus()},
   'td-idea'(el){db.todos.push({id:uid(),text:el.dataset.v,done:false,pr:0,created:Date.now()});save();refresh()},
   'td-tog'(el){const t=db.todos.find(x=>x.id===el.dataset.id);if(!t)return;t.done=!t.done;t.doneAt=t.done?Date.now():0;save();buzz(15);refresh()},
@@ -2466,7 +3034,7 @@ const A={
     save();refresh()},
   'tm-reset'(){const t=db.clock.t;t.run=false;t.rem=t.total;save();refresh()},
   gear(){openSheet({k:'settings'})},
-  next(){nextEx(false)},
+  next(){askNext(false)},
   'vt-open'(){ui.vtest={on:false,log:[],cnt:{},t0:Date.now(),rec:null};openSheet({k:'vtest'})},
   'vt-toggle'(){const v=ui.vtest;if(v.on)vtStop();else vtStart()},
   'vt-copy'(){vtCopy()},
@@ -2539,7 +3107,9 @@ const C={
   gf(el){const o=topSheet();if(!o)return;o[el.dataset.k]=el.value},
   tdt(el){ui.tdt=el.value},
   tmf(el){ui[el.dataset.k]=el.value},
-  mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()}
+  mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()},
+  sif(el){const o=topSheet();if(!o||!o.d)return;const k=el.dataset.k;o.d[k]=k==='d'?+el.value:el.value},
+  scs(el){const k=el.dataset.k;SC[k]=+el.value;scSave();refresh()}
 };
 document.addEventListener('click',e=>{unlockAudio();const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f)f(el,e)});
 const onChange=e=>{const el=e.target.closest&&e.target.closest('[data-c]');if(el&&C[el.dataset.c])C[el.dataset.c](el,e)};
