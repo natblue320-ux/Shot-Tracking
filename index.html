@@ -399,7 +399,7 @@ body::before{will-change:transform;transform:translateZ(0)}
 .nxc-r{display:flex;gap:10px}.nxc-r .btn{flex:1}
 /* ===== Carte de chaleur « braise » ===== */
 .court.hm{background:radial-gradient(130% 95% at 50% 0%,#222f55 0%,#111830 55%,#080b18 100%);border-radius:20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09),inset 0 1px 0 rgba(255,255,255,.14),0 10px 30px rgba(0,0,0,.35)}
-.court.hm .z{fill:rgba(255,255,255,.03);stroke:rgba(8,11,24,.55);stroke-opacity:1;stroke-width:1.2;stroke-linejoin:round}
+.court.hm .z{fill:rgba(255,255,255,.03);stroke:rgba(8,11,24,.3);stroke-opacity:1;stroke-width:1;stroke-linejoin:round}
 .court.hm .cl{stroke:rgba(255,255,255,.78);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .court.hm .cl.d{stroke-dasharray:3 4;opacity:.55}
 .court.hm .rim{stroke:#ff8a3d;stroke-width:2.2;filter:drop-shadow(0 0 3px rgba(255,138,61,.7))}
@@ -1819,21 +1819,24 @@ function courtSVG(o){
   const attrs=id=>{
     let a=`class="z${o.sel===id?' sel':''}"`;
     if(o.act)a+=` data-a="${o.act}" data-z="${id}"`;
-    if(o.heat&&o.heat[id]&&o.heat[id].n)a+=` style="fill:url(#zg${U}${id})"`;
+    if(o.heat&&o.heat[id]&&o.heat[id].n)a+=` style="fill:none"`;
     return a;
   };
   const U=++HM_ID;
   let h=`<svg class="court${o.heat?' hm':''}" viewBox="0 6 300 210" role="img" aria-label="${o.heat?'Carte de chaleur du terrain':'Demi-terrain'}">`;
   if(o.heat){
     let maxN=1;for(const id in o.heat)if(o.heat[id]&&o.heat[id].n>maxN)maxN=o.heat[id].n;
-    let hdefs='',hglow='';
+    let hdefs='',hsoft='',hblob='';
     for(const [id,d] of shapes.concat([['ft',null]])){
       const a=o.heat[id];if(!a||!a.n)continue;
-      const g=heatGlow(pct(a.m,a.n)),vf=(0.8+0.2*Math.sqrt(a.n/maxN))*(0.75+0.25*Math.min(1,a.n/4)),sc=0.6+0.4*Math.min(1,g.k*vf),L=LBL[id]||[150,96],r=id==='ft'?30:id==='paint'?80:95;
-      hdefs+=`<radialGradient id="zg${U}${id}" gradientUnits="userSpaceOnUse" cx="${L[0]}" cy="${L[1]}" r="${r}"><stop offset="0" stop-color="${g.l}" stop-opacity="${(0.95*sc).toFixed(2)}"/><stop offset=".4" stop-color="${g.c}" stop-opacity="${(0.82*sc).toFixed(2)}"/><stop offset="1" stop-color="${g.c}" stop-opacity="${(0.42*sc).toFixed(2)}"/></radialGradient>`;
-      hglow+=d?`<path d="${d}" fill="${g.c}" opacity="${(0.5*sc).toFixed(2)}"/>`:`<circle cx="150" cy="96" r="20" fill="${g.c}" opacity="${(0.5*sc).toFixed(2)}"/>`;
+      const t=pct(a.m,a.n),g=heatGlow(t),vf=(0.8+0.2*Math.sqrt(a.n/maxN))*(0.75+0.25*Math.min(1,a.n/4)),
+        ex=Math.pow(Math.min(1,Math.abs(t-50)/42),0.8),q=(0.3+0.7*ex)*vf, /* plus on s'approche du rouge ou du vert purs, plus c'est vif */
+        L=LBL[id]||[150,96],r=(id==='ft'?36:id==='paint'?74:88)*(0.9+0.3*ex),f=x=>x.toFixed(2);
+      hdefs+=`<radialGradient id="zg${U}${id}" gradientUnits="userSpaceOnUse" cx="${L[0]}" cy="${L[1]}" r="${r}"><stop offset="0" stop-color="${g.l}" stop-opacity="${f(0.98*q)}"/><stop offset=".3" stop-color="${g.c}" stop-opacity="${f(0.86*q)}"/><stop offset=".65" stop-color="${g.c}" stop-opacity="${f(0.36*q)}"/><stop offset="1" stop-color="${g.c}" stop-opacity="0"/></radialGradient>`;
+      hsoft+=d?`<path d="${d}" fill="${g.c}" opacity="${f(0.78*q)}"/>`:`<circle cx="150" cy="96" r="20" fill="${g.c}" opacity="${f(0.78*q)}"/>`;
+      hblob+=`<circle cx="${L[0]}" cy="${L[1]}" r="${r}" fill="url(#zg${U}${id})"/>`;
     }
-    h+=`<defs><filter id="hb${U}" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="9"/></filter><clipPath id="hc${U}"><rect x="0" y="6" width="300" height="210"/></clipPath>${hdefs}</defs><g clip-path="url(#hc${U})" style="pointer-events:none"><g class="hmg" filter="url(#hb${U})">${hglow}</g></g>`;
+    h+=`<defs><filter id="hb${U}" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="13"/></filter><clipPath id="hc${U}"><rect x="0" y="6" width="300" height="210"/></clipPath>${hdefs}</defs><g clip-path="url(#hc${U})" style="pointer-events:none"><g class="hmg" filter="url(#hb${U})">${hsoft}</g><g style="mix-blend-mode:screen">${hblob}</g></g>`;
   }
   for(const [id,d] of shapes)h+=`<path ${attrs(id)} d="${d}"/>`;
   h+=`<circle ${attrs('ft')} cx="150" cy="96" r="20"/>`;
