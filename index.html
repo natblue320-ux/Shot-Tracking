@@ -2281,7 +2281,7 @@ const fm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2
 const fh=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 function scDefault(){
   const c=(d,s,e,t,x)=>({id:scId(),d,k:'c',s,e,t,x});
-  return {mc:20,me:45,dur:60,off:{c:[],e:[]},items:[
+  return {mc:20,me:45,dur:60,hol:{zone:null,tr:'keep'},off:{c:[],e:[]},items:[
     c(1,'08:58','09:53','Espagnol LV2','Chaib S. · salle 208'),c(1,'10:10','12:03','Gestion et finance','Sylla M. · salle 208'),
     c(1,'13:00','15:07','Philosophie','Deniau G. · salle 102'),c(1,'15:10','17:03','Management, sciences de gestion et numériques','Sylla M. · salle 202'),
     c(2,'08:58','09:53','Mathématiques','Valade L. · salle 125'),c(2,'10:10','12:03','Éducation physique et sportive','Maigre-Touchet O.'),
@@ -2301,7 +2301,7 @@ function scDefault(){
 const SC=(()=>{
   let o=null;
   try{const c=JSON.parse(localStorage.getItem('mt_sched')||'null');
-    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
+    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{hol:Object.assign({zone:null,tr:'keep'},c.hol||{}),off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
   const fresh=!o;if(fresh)o=scDefault();
   const n=new Date(),p=x=>String(x).padStart(2,'0'),today=n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
   o.off.c=o.off.c.filter(d=>d>=today);o.off.e=o.off.e.filter(d=>d>=today);
@@ -2309,15 +2309,50 @@ const SC=(()=>{
   return o;
 })();
 const scSave=()=>{try{localStorage.setItem('mt_sched',JSON.stringify(SC))}catch(e){}};
+/* ----- Vacances scolaires (zones A, B, C) et jours fériés : les cours sont retirés automatiquement ----- */
+/* [nom, dernier jour de cours (samedi), reprise] : sans cours du 2e au jour avant la reprise. Source : calendrier officiel 2026-2027. */
+const VAC={
+  all:[['Vacances de la Toussaint','2026-10-17','2026-11-02'],['Vacances de Noël','2026-12-19','2027-01-04'],['Vacances d’été','2027-07-03','2027-09-02']],
+  A:[['Vacances d’hiver','2027-02-13','2027-03-01'],['Vacances de printemps','2027-04-10','2027-04-26']],
+  B:[['Vacances d’hiver','2027-02-20','2027-03-08'],['Vacances de printemps','2027-04-17','2027-05-03']],
+  C:[['Vacances d’hiver','2027-02-06','2027-02-22'],['Vacances de printemps','2027-04-03','2027-04-19']]
+};
+const VAC_END='2027-09-02',PONTS=[['Pont de l’Ascension','2027-05-07']];
+const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function easterOf(y){
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,
+    i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+  return new Date(y,mo-1,da,12);
+}
+const _fer={};
+function scFeries(y){
+  if(_fer[y])return _fer[y];
+  const E=easterOf(y),F=(mo,d,n)=>[isoD(new Date(y,mo-1,d,12)),n];
+  return _fer[y]=[F(1,1,'Jour de l’an'),[isoD(addDays(E,1)),'Lundi de Pâques'],F(5,1,'Fête du Travail'),F(5,8,'Victoire 1945'),[isoD(addDays(E,39)),'Ascension'],
+    [isoD(addDays(E,50)),'Lundi de Pentecôte'],F(7,14,'Fête nationale'),F(8,15,'Assomption'),F(11,1,'Toussaint'),F(11,11,'Armistice 1918'),F(12,25,'Noël')];
+}
+const scFerie=day=>{const f=scFeries(+day.slice(0,4)).find(x=>x[0]===day);return f?f[1]:null};
+function scVac(day){
+  const z=SC.hol&&SC.hol.zone;if(!z)return null;
+  for(const p of VAC.all.concat(VAC[z]||[]))if(day>p[1]&&day<p[2])return p[0];
+  return null;
+}
+/* Que se passe-t-il ce jour-là ? c = pas de cours, e = pas d'entraînement, why = la raison à afficher. */
+function scDayOff(day){
+  const fer=scFerie(day),vac=scVac(day),pont=(PONTS.find(x=>x[1]===day)||[])[0]||null;
+  const why=fer?'Jour férié : '+fer:vac?vac+' (zone '+SC.hol.zone+')':pont||'';
+  return {c:!!(fer||vac||pont),e:(SC.hol.tr==='off')&&!!(fer||vac),why,ferie:!!fer};
+}
 const scWd=day=>{const a=day.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).getDay()||7};
 
 /* Plages occupées d'un jour (en minutes depuis minuit), marges comprises. */
 function scBusy(day){
-  const wd=scWd(day),out=[];
+  const wd=scWd(day),out=[],ao=scDayOff(day);
   for(const it of SC.items){
     if(it.d!==wd)continue;
-    if(it.k==='c'){if(SC.off.c.includes(day))continue;out.push([hm(it.s)-SC.mc,hm(it.e)+SC.mc,it])}
-    else{if(SC.off.e.includes(day))continue;const dep=it.dep?hm(it.dep):hm(it.s)-30;out.push([dep-SC.me,hm(it.e),it])}
+    if(it.k==='c'){if(SC.off.c.includes(day)||ao.c)continue;out.push([hm(it.s)-SC.mc,hm(it.e)+SC.mc,it])}
+    else{if(SC.off.e.includes(day)||ao.e)continue;const dep=it.dep?hm(it.dep):hm(it.s)-30;out.push([dep-SC.me,hm(it.e),it])}
   }
   return out;
 }
@@ -2329,8 +2364,9 @@ function scFree(day){
 }
 function scDayCard(day){
   const wd=scWd(day),its=SC.items.filter(x=>x.d===wd).sort((a,b)=>hm(a.s)-hm(b.s));
-  const hasC=its.some(x=>x.k==='c'),hasE=its.some(x=>x.k==='e'),offC=SC.off.c.includes(day),offE=SC.off.e.includes(day);
+  const hasC=its.some(x=>x.k==='c'),hasE=its.some(x=>x.k==='e'),ao=scDayOff(day),offC=SC.off.c.includes(day)||ao.c,offE=SC.off.e.includes(day)||ao.e;
   let h=`<div class="card"><h3>📅 ${esc(wxDayName(day,true))} · cours et entraînement</h3>`;
+  if(ao.why)h+=`<p class="small" style="margin:0 0 6px"><b>${ao.ferie?'🎉':'🌴'} ${esc(ao.why)}</b><span class="mut"> · pas de cours${ao.e?' ni d’entraînement':''}</span></p>`;
   if(!its.length)h+='<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>';
   its.forEach(it=>{
     const off=(it.k==='c'&&offC)||(it.k==='e'&&offE);
@@ -2338,9 +2374,23 @@ function scDayCard(day){
   });
   const fr=scFree(day);
   h+=`<p class="small" style="margin:8px 0 0"><b>Libre pour tirer :</b> ${fr.length?fr.map(f=>fh(f[0])+'–'+fh(f[1])).join(' · '):'aucun créneau assez long'}</p>`;
-  if(hasC)h+=`<button class="btn block" data-a="scoff" data-k="c" data-day="${day}" style="margin-top:8px">${offC?'✓ Pas de cours ce jour (annuler)':'Pas de cours ce jour'}</button>`;
-  if(hasE)h+=`<button class="btn block" data-a="scoff" data-k="e" data-day="${day}" style="margin-top:8px">${offE?'✓ Pas d’entraînement ce jour (annuler)':'Pas d’entraînement ce jour'}</button>`;
+  if(hasC&&!ao.c)h+=`<button class="btn block" data-a="scoff" data-k="c" data-day="${day}" style="margin-top:8px">${offC?'✓ Pas de cours ce jour (annuler)':'Pas de cours ce jour'}</button>`;
+  if(hasE&&!ao.e)h+=`<button class="btn block" data-a="scoff" data-k="e" data-day="${day}" style="margin-top:8px">${offE?'✓ Pas d’entraînement ce jour (annuler)':'Pas d’entraînement ce jour'}</button>`;
   return h+`<button class="btn block" data-a="sc-open" style="margin-top:8px">✎ Modifier mon emploi du temps</button></div>`;
+}
+function scHolCard(){
+  const z=SC.hol.zone||'',now=isoD(new Date()),opt=(v,t)=>`<option value="${v}"${z===v?' selected':''}>${t}</option>`;
+  const fd=(iso,opt2)=>{const a=iso.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).toLocaleDateString('fr-FR',opt2||{weekday:'short',day:'numeric',month:'short'})};
+  const vacs=VAC.all.concat(z?VAC[z]:[]).filter(p=>p[2]>now).sort((a,b)=>a[1]<b[1]?-1:1).slice(0,3);
+  const y=+now.slice(0,4),fer=scFeries(y).concat(scFeries(y+1)).filter(f=>f[0]>=now).sort((a,b)=>a[0]<b[0]?-1:1).slice(0,3);
+  return `<div class="card"><h3>🌴 Vacances et jours fériés</h3>
+  <p class="mut small" style="margin:0 0 8px">Pendant les vacances de votre zone et les jours fériés, vos cours sont retirés tout seuls : plus besoin de cocher « Pas de cours ce jour ».</p>
+  <label class="fld"><span>Ma zone de vacances</span><select data-c="sch" data-k="zone">${opt('','Aucune (jours fériés seulement)')}${opt('A','Zone A')}${opt('B','Zone B')}${opt('C','Zone C')}</select></label>
+  <p class="mut small" style="margin:0 0 8px"><b>A</b> : Besançon, Bordeaux, Clermont-Ferrand, Dijon, Grenoble, Limoges, Lyon, Poitiers · <b>B</b> : Aix-Marseille, Amiens, Lille, Nancy-Metz, Nantes, Nice, Normandie, Orléans-Tours, Reims, Rennes, Strasbourg · <b>C</b> : Créteil, Montpellier, Paris, Toulouse, Versailles</p>
+  <label class="fld"><span>Mes entraînements pendant ces jours</span><select data-c="sch" data-k="tr"><option value="keep"${SC.hol.tr!=='off'?' selected':''}>Maintenus</option><option value="off"${SC.hol.tr==='off'?' selected':''}>Annulés</option></select></label>
+  <p class="small" style="margin:8px 0 0"><b>À venir :</b> ${vacs.map(p=>esc(p[0])+' (dès le '+fd(p[1])+', reprise le '+fd(p[2])+')').join(' · ')}</p>
+  <p class="small" style="margin:4px 0 0"><b>Jours fériés :</b> ${fer.map(f=>esc(f[1])+' ('+fd(f[0])+')').join(' · ')}</p>
+  ${now>=VAC_END?'<p class="small" style="margin:8px 0 0">⚠️ Les dates de vacances intégrées s’arrêtent en septembre 2027 : une mise à jour de l’appli sera nécessaire.</p>':''}</div>`;
 }
 function scSheet(o){
   const rowCss='width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit';
@@ -2362,6 +2412,7 @@ function scSheet(o){
   <label class="fld"><span>Durée d’une séance de tirs</span>${sel('dur',[[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],SC.dur)}</label>
   <label class="fld"><span>Marge avant et après les cours</span>${sel('mc',[[0,'Aucune'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min']],SC.mc)}</label>
   <label class="fld"><span>Préparation avant de partir à l’entraînement</span>${sel('me',[[0,'Aucune'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']],SC.me)}</label></div>`;
+  h+=scHolCard();
   for(let d=1;d<=7;d++){
     const its=SC.items.filter(x=>x.d===d).sort((a,b)=>hm(a.s)-hm(b.s));
     h+=`<div class="card"><h3>${SC_DAYS[d-1]}</h3>`+(its.length?its.map(it=>`<button class="wxrow" data-a="sc-edit" data-id="${esc(it.id)}" style="${rowCss}"><span><b>${it.k==='e'?'🏀':'📚'} ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}</b><br><span class="mut small">${fh(hm(it.s))}–${fh(hm(it.e))}${it.k==='e'&&it.dep?' · départ '+fh(hm(it.dep)):''}${it.x?' · '+esc(it.x):''}</span></span><span class="mut">›</span></button>`).join(''):'<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>')
@@ -3147,7 +3198,8 @@ const C={
   tmf(el){ui[el.dataset.k]=el.value},
   mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()},
   sif(el){const o=topSheet();if(!o||!o.d)return;const k=el.dataset.k;o.d[k]=k==='d'?+el.value:el.value},
-  scs(el){const k=el.dataset.k;SC[k]=+el.value;scSave();refresh()}
+  scs(el){const k=el.dataset.k;SC[k]=+el.value;scSave();refresh()},
+  sch(el){SC.hol[el.dataset.k]=el.value||null;if(el.dataset.k==='tr'&&!el.value)SC.hol.tr='keep';scSave();refresh()}
 };
 document.addEventListener('click',e=>{unlockAudio();const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f)f(el,e)});
 const onChange=e=>{const el=e.target.closest&&e.target.closest('[data-c]');if(el&&C[el.dataset.c])C[el.dataset.c](el,e)};
