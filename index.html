@@ -295,6 +295,7 @@ body{font-family:var(--font);font-size:17px;letter-spacing:-.011em}
 .pl-c{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .pl-c small{font-size:15px;font-weight:600;color:var(--muted)}
 .pl .gbar{height:8px;margin:6px 0 4px}
+.pl-re{border:0;background:var(--surface);border-radius:99px;width:34px;height:34px;font-size:16px;margin-left:auto;margin-right:8px;flex:none}
 .pl-d{display:flex;align-items:center;gap:12px;margin:8px 0 2px}
 .pl-i{flex:1;min-width:0;display:grid;gap:3px;font-size:14px}
 .pl-r{display:flex;gap:8px;align-items:baseline}
@@ -1347,9 +1348,9 @@ function unlockAudio(){
 }
 function beep(k){
   if(!db.settings.beep||!audioCtx)return;
-  try{const seq=k==='ok'?[[880,.12]]:k==='ko'?[[300,.22]]:k==='reach'?[[660,.1],[880,.1],[1180,.24]]:k==='next'?[[520,.08],[780,.14]]:[[620,.08],[460,.08]];let t=audioCtx.currentTime;
-    for(const [f,d] of seq){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='sine';o.frequency.value=f;
-      g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+d);t+=d+.03}}catch(e){}
+  try{const seq=k==='ok'?[[880,.16]]:k==='ko'?[[300,.28]]:k==='reach'?[[660,.1],[880,.1],[1180,.24]]:k==='next'?[[520,.08],[780,.14]]:[[620,.08],[460,.08]];let t=audioCtx.currentTime;
+    for(const [f,d] of seq){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=f;
+      g.gain.setValueAtTime(1,t);g.gain.setValueAtTime(1,t+d*.6);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+d);t+=d+.03}}catch(e){}
 }
 function vstat(){
   if(!db.settings.voice)return ui.voiceErr||'Désactivée';
@@ -1364,7 +1365,7 @@ function voiceApply(c){
   if(nxAsk){if(c==='yes'){closeNext();nextEx('ok')}else if(c==='no'||c==='un')closeNext();return}
   if(c==='yes'||c==='no')return;
   if(c==='nx'){askNext(true);return}
-  if(c==='un'){if(!s.shots.length)return;undoShot()}else addShot(c==='ok');
+  if(c==='un'){if(lastIdx(s)<0)return;undoShot()}else addShot(c==='ok');
   beep(c);
 }
 /* Chaque mot de chaque résultat est traité une seule fois (compteur par résultat) :
@@ -1674,10 +1675,16 @@ function speak(text){
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }catch(e){speaking=false}
 }
-function announceEx(s){
-  const e=curEx(s);if(!e)return;
-  speak('Exercice '+(s.plan.idx+1)+' sur '+s.plan.ex.length+'. '+exLabel(e).replace(/\bpts\b/g,'points')+(e.name&&e.zone?', zone '+ZONES[e.zone].replace(/\bpts\b/g,'points'):'')+(e.sit&&SITS[e.sit]?', '+SITS[e.sit].toLowerCase():'')+'. Objectif : '+e.target+(e.target>1?' réussis.':' réussi.'));
+function exSpeech(s){
+  const e=curEx(s);if(!e)return '';
+  const P=x=>x.replace(/\bpts\b/g,'points'),ty=e.ty||(e.zone?defTypeForZone(e.zone):'');
+  return 'Exercice '+(s.plan.idx+1)+' sur '+s.plan.ex.length+'. '+(e.name?P(e.name)+'. ':'')
+    +'Zone : '+(e.zone?P(ZONES[e.zone]):'toutes les zones')+'. '
+    +(ty&&TYPES[ty]?'Tir : '+P(TYPES[ty])+'. ':'')
+    +(e.sit&&SITS[e.sit]?'Situation : '+SITS[e.sit].toLowerCase()+'. ':'')
+    +'Objectif : '+e.target+(e.target>1?' réussis.':' réussi.');
 }
+function announceEx(s){const t=exSpeech(s);if(t)speak(t)}
 function notifyReached(s){
   const e=curEx(s),last=s.plan.idx>=s.plan.ex.length-1;
   buzz([70,60,70,60,170]);beep('reach');
@@ -1728,7 +1735,7 @@ function planBar(s){
     +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')
     +row('Objectif',e.target+(e.target>1?' réussis':' réussi'));
   const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
-  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
+  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
 }
 
 /* ========== Logique de saisie ========== */
@@ -1766,9 +1773,12 @@ function addShot(made){
   buzz(made?25:[18,30,18]);save();wake();refresh();
   if(ce&&made&&exStats(s,ei).m===ce.target)notifyReached(s);
 }
+/* Avec un programme, « annuler » ne touche que les tirs de l'exercice en cours, jamais ceux d'un exercice précédent. */
+function lastIdx(s){if(!s.plan)return s.shots.length-1;for(let i=s.shots.length-1;i>=0;i--)if(s.shots[i].e===s.plan.idx)return i;return -1}
 function undoShot(){
-  const s=active();if(!s||!s.shots.length)return;
-  const h=s.shots.pop();save();buzz(15);toast('Dernier tir annulé ('+(h.m?'réussi':'raté')+')');refresh();
+  const s=active();if(!s)return;
+  const i=lastIdx(s);if(i<0){toast('Aucun tir à annuler dans cet exercice');return}
+  const h=s.shots.splice(i,1)[0];save();buzz(15);toast('Dernier tir annulé ('+(h.m?'réussi':'raté')+')');refresh();
 }
 function pauseS(){const s=active();if(!s||s.status!=='active')return;s.elapsed=elapsedMs(s);s.segStart=null;s.status='paused';save();release();refresh()}
 function resumeS(){const s=active();if(!s||s.status!=='paused')return;s.status='active';s.segStart=Date.now();s.lastTick=Date.now();save();wake();refresh()}
@@ -1910,16 +1920,17 @@ function liveBar(s){
   const n=s.shots.length,m=sumShots(s.shots);
   let cur=0;for(let i=n-1;i>=0&&s.shots[i].m;i--)cur++;
   let best=0,c=0;for(const h of s.shots){if(h.m){c++;if(c>best)best=c}else c=0}
-  const dots=s.shots.map((h,i)=>({h,i})).slice(-30).map(({h,i})=>`<button class="dot" data-a="dot" data-i="${i}" aria-label="Modifier le tir ${i+1}"><i class="d ${h.m?'ok':'ko'}">${h.m?'✓':'✕'}</i></button>`).join('');
+  const shown=s.shots.map((h,i)=>({h,i})).filter(x=>!s.plan||x.h.e===s.plan.idx);
+  const dots=shown.slice(-30).map(({h,i})=>`<button class="dot" data-a="dot" data-i="${i}" aria-label="Modifier le tir ${i+1}"><i class="d ${h.m?'ok':'ko'}">${h.m?'✓':'✕'}</i></button>`).join('');
   return `<div class="lv-top"><span class="tag">${s.kind==='match'?'MATCH':'ENTRAÎNEMENT'}</span><span class="ttl">${esc(titleOf(s))}</span>${s.status==='paused'?'<span class="tag pz">PAUSE</span>':''}<span class="tm" id="tm">${fmtDur(elapsedMs(s))}</span></div>
   <div class="lv-main">${m}/${n} – ${fmtPct(m,n)}</div>
   <div class="lv-sub">Série en cours <b>${cur}</b> · Meilleure série <b>${best}</b></div>
   ${planBar(s)}
-  ${n?`<div class="dots" id="dots">${dots}</div>`:'<div style="height:6px"></div>'}`;
+  ${shown.length?`<div class="dots" id="dots">${dots}</div>`:'<div style="height:6px"></div>'}`;
 }
 function actionsBar(s){
   if(s.status==='paused')return `<button class="resume" data-a="resume">▶ Reprendre la session</button>`;
-  const last=s.shots[s.shots.length-1];
+  const last=s.shots[lastIdx(s)];
   const undoB=`<button class="undo" data-a="undo" ${last?'':'disabled'}>↶ Annuler${s.plan?'':' le dernier tir'}${last&&!s.plan?' ('+(last.m?'réussi':'raté')+')':''}</button>`;
   let top=undoB;
   if(s.plan){const lastEx=s.plan.idx>=s.plan.ex.length-1;top=`<div class="pl-act">${undoB}<button class="undo nxt${exReached(s)?' hit':''}" data-a="next">${lastEx?'Terminer ■':'Suivant →'}</button></div>`}
@@ -3062,7 +3073,7 @@ const A={
   kind(el){ui.form.kind=el.dataset.v;refresh()},
   start(){startSession()},
   shot(el){addShot(el.dataset.m==='1')},
-  undo(){undoShot()},pause(){pauseS()},resume(){resumeS()},finish(){finishS()},
+  undo(){undoShot()},reread(){const s=active();if(s&&s.plan)announceEx(s)},pause(){pauseS()},resume(){resumeS()},finish(){finishS()},
   'pick-type'(el){applyType(db.sel,el.dataset.v,false);save();refresh()},
   'pick-zone'(el){applyZone(db.sel,el.dataset.z);save();refresh()},
   'pick-sit'(el){db.sel.s=db.sel.s===el.dataset.v?null:el.dataset.v;save();refresh()},
