@@ -412,6 +412,12 @@ body::before{will-change:transform;transform:translateZ(0)}
 @keyframes hmPulse{from{opacity:.9}to{opacity:1}}
 .hmleg{display:flex;align-items:center;gap:8px;max-width:440px;margin:8px auto 0;font-size:11px;color:var(--muted)}
 .hmleg i{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,#ff1f3d,#ffb81c 50%,#10f26b);box-shadow:0 0 10px rgba(255,184,28,.25),inset 0 0 0 1px rgba(255,255,255,.18)}
+/* ===== Économie de batterie : pas de flou d'arrière-plan, pas d'animation sans fin ===== */
+#hdr,#actions,#nav,#live,.pn,.bd,#toast,.card,.scard,.kpi{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#hdr,#actions,#nav,#live,.pn,#toast{background:var(--panel)}
+.hmg{animation:none!important;will-change:auto!important}
+.undo.nxt.hit::after{animation-iteration-count:4!important;will-change:auto!important}
+body::before{will-change:auto!important}
 </style>
 </head>
 <body>
@@ -1321,8 +1327,9 @@ let wl=null;
 async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}}
 function release(){try{wl&&wl.release()}catch(e){}wl=null}
 document.addEventListener('visibilitychange',()=>{const s=active();
-  if(document.hidden){if(s&&s.status==='active'){s.lastTick=Date.now();save()}}
-  else if((s&&s.status==='active')||clockRunning())wake()});
+  if(document.hidden){if(s&&s.status==='active'){s.lastTick=Date.now();save()}
+    if(!(ui.vtest&&ui.vtest.on)){try{stopVoice()}catch(e){}try{if(VK.on||VK.starting)vkStop()}catch(e){}}}
+  else{if((s&&s.status==='active')||clockRunning())wake();setTimeout(()=>{try{syncVoice()}catch(e){}},300)}});
 window.addEventListener('pagehide',()=>{const s=active();if(s&&s.status==='active'){s.lastTick=Date.now();save()}});
 
 /* ========== Commande vocale ========== */
@@ -1346,8 +1353,10 @@ function unlockAudio(){
   try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(AC)audioCtx=new AC()}
     if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume()}catch(e){}
 }
+let beepIdle=null;
 function beep(k){
   if(!db.settings.beep||!audioCtx)return;
+  try{if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});clearTimeout(beepIdle);beepIdle=setTimeout(()=>{try{audioCtx.suspend()}catch(e){}},2500)}catch(e){}
   try{const seq=k==='ok'?[[880,.16]]:k==='ko'?[[300,.28]]:k==='reach'?[[660,.1],[880,.1],[1180,.24]]:k==='next'?[[520,.08],[780,.14]]:[[620,.08],[460,.08]];let t=audioCtx.currentTime;
     for(const [f,d] of seq){const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type='triangle';o.frequency.value=f;
       g.gain.setValueAtTime(1,t);g.gain.setValueAtTime(1,t+d*.6);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+d);t+=d+.03}}catch(e){}
@@ -1520,7 +1529,19 @@ function vkFeed(rec,data,rate){
   const r=rate/16000,out=new Float32Array(Math.ceil(data.length/r)+2);let n=0,pos=VK.pos,acc=VK.acc,cnt=VK.cnt;
   for(let i=0;i<data.length;i++){acc+=data[i];cnt++;pos+=1;if(pos>=r){pos-=r;out[n++]=acc/cnt;acc=0;cnt=0}}
   VK.pos=pos;VK.acc=acc;VK.cnt=cnt;
-  if(n)rec.acceptWaveformFloat(out.slice(0,n),16000);
+  if(!n)return;
+  const chunk=out.slice(0,n);
+  /* Économie de batterie : en silence, le décodage (le plus gourmand) est suspendu. Il reprend dès qu'il y a du son,
+     avec les 0,5 s qui précèdent pour ne pas couper le début du mot, et continue 1,4 s après la fin. */
+  let e=0,k=0;for(let i=0;i<n;i+=3){e+=chunk[i]*chunk[i];k++}
+  if(Math.sqrt(e/k)>0.0035)VK.hang=1.4;else VK.hang=(VK.hang||0)-n/16000;
+  if(VK.hang>0){
+    if(VK.pre&&VK.pre.length){for(const q of VK.pre)rec.acceptWaveformFloat(q,16000);VK.pre=[]}
+    rec.acceptWaveformFloat(chunk,16000);
+  }else{
+    const pre=VK.pre||(VK.pre=[]);pre.push(chunk);let tot=0;for(const q of pre)tot+=q.length;
+    while(tot>8000&&pre.length>1)tot-=pre.shift().length;
+  }
 }
 function vkGate(on){
   if(VK.gate===on)return;
@@ -1550,7 +1571,8 @@ async function vkStart(){
   const my=++VK.gen,dead=()=>my!==VK.gen;let stream=null;
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
-    const ctx=new AC({latencyHint:'interactive'});VK.ctx=ctx;
+    let ctx;try{ctx=new AC({sampleRate:16000,latencyHint:'playback'})}catch(e){ctx=new AC({latencyHint:'playback'})}
+    VK.ctx=ctx;
     ctx.onstatechange=vkUiRefresh;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     vkMsg(VK.model?'Démarrage du micro…':'Chargement du moteur vocal… (quelques secondes la 1re fois)');
@@ -1571,7 +1593,7 @@ async function vkStart(){
     src.connect(node);node.connect(mute);
     const tr=stream.getAudioTracks()[0];
     tr.addEventListener('ended',()=>{if(VK.stream===stream){vkStop();setTimeout(syncVoice,500)}});
-    Object.assign(VK,{rec,src,node,mute,stream,on:true,live:true,msg:'',devLabel:tr.label||'micro',pos:0,acc:0,cnt:0,seen:0,part:[],ent:null});
+    Object.assign(VK,{rec,src,node,mute,stream,on:true,live:true,msg:'',devLabel:tr.label||'micro',pos:0,acc:0,cnt:0,hang:0,pre:[],seen:0,part:[],ent:null});
     VK.starting=false;vkUiRefresh();
   }catch(e){
     if(stream&&VK.stream!==stream)try{stream.getTracks().forEach(t=>t.stop())}catch(_){}
@@ -2123,13 +2145,15 @@ function ding(){
       g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g);g.connect(clkCtx.destination);o.start(t);o.stop(t+.16);t+=.2}t+=.25}}catch(e){}
 }
 function timerDone(){ding();buzz([300,150,300,150,600]);toast('⏱ Temps écoulé !')}
-setInterval(()=>{
+function clkTick(){
   const k=db.clock;if(!k)return;
   if(k.t.run&&Date.now()>=k.t.end){k.t.run=false;k.t.rem=0;save();timerDone();refresh();return}
   if(ui.tab!=='chrono')return;
   const a=$('#ckc');if(a&&k.c.run)a.innerHTML=fmtC(chronoMs());
   const b=$('#ckt');if(b&&k.t.run){b.textContent=fmtT(timerMs());const p=$('#ckp');if(p)p.style.width=timerPct()+'%'}
-},100);
+}
+(function clkLoop(){try{clkTick()}catch(e){}
+  const k=db.clock;setTimeout(clkLoop,(!document.hidden&&ui.tab==='chrono'&&k&&(k.c.run||k.t.run))?100:1000)})();
 
 /* ========== Vue : Objectifs ========== */
 function goalStats(g){
@@ -3139,7 +3163,7 @@ $('#fi').addEventListener('change',e=>{
 
 /* ========== Chronomètre ========== */
 let lastSave=Date.now();
-setInterval(()=>{const s=active();if(!s)return;const tm=$('#tm');if(tm)tm.textContent=fmtDur(elapsedMs(s));
+setInterval(()=>{if(document.hidden)return;const s=active();if(!s)return;const tm=$('#tm');if(tm)tm.textContent=fmtDur(elapsedMs(s));
   if(s.status==='active'&&Date.now()-lastSave>15000){s.lastTick=Date.now();save();lastSave=Date.now()}},1000);
 
 /* ========== PWA ========== */
