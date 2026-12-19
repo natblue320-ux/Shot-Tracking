@@ -418,6 +418,7 @@ body::before{will-change:transform;transform:translateZ(0)}
 .hmg{animation:none!important;will-change:auto!important}
 .undo.nxt.hit::after{animation-iteration-count:4!important;will-change:auto!important}
 body::before{will-change:auto!important}
+.duel{align-items:center}.duel .nxc-b{max-height:92vh;overflow:auto;text-align:left}.duel .big{font-size:22px;font-weight:800;text-align:center;margin:8px 0}.duel .fld{display:block;margin-top:10px}
 </style>
 </head>
 <body>
@@ -2058,29 +2059,13 @@ function homeGoals(){
   return h+'</div>';
 }
 function viewHome(){
-  const s=active(),all=shotsOf(db.sessions,'all'),n=all.length,m=sumShots(all);
+  const s=active(),all=shotsOf(db.sessions,'all');
   let h='';
   if(s){const sn=s.shots.length,sm=sumShots(s.shots);
     h+=`<button class="scard live" data-a="tab" data-v="saisie"><div class="l1"><span class="t">${s.status==='paused'?'⏸ Session en pause':'● Session en cours'}</span><span class="sc">${sm}/${sn} · ${fmtPct(sm,sn)}</span></div><div class="s">${esc(titleOf(s))} · touchez pour continuer</div></button>`;
   }else h+=`<button class="btn pri block xl" style="margin:0 0 12px" data-a="tab" data-v="saisie">▶ Nouvelle session</button>`;
-  h+=wxHomeCard();
-  if(!n)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé et votre carte de chaleur apparaîtront ici.</div>`+homeGoals();
-  const w1=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(6)),'all'),w0=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(13)&&x.date<cutoffISO(6)),'all');
-  let delta='';
-  if(w1.length&&w0.length){const d=pct(sumShots(w1),w1.length)-pct(sumShots(w0),w0.length);delta=(d>0?'▲ +'+d:d<0?'▼ −'+Math.abs(d):'＝ 0')+' pt cette semaine ('+w1.length+' tirs)'}
-  else if(w1.length)delta='7 derniers jours : '+fmtPct(sumShots(w1),w1.length)+' ('+w1.length+' tirs)';
-  const ns=db.sessions.length;
-  h+=`<div class="card"><div class="hero">${ring(pct(m,n),132,'réussite')}<div class="hero-r">
-    <div class="k"><b>${n}</b><span>tirs</span></div><div class="k"><b>${m}</b><span>réussis</span></div>
-    <div class="k"><b>${ns}</b><span>session${ns>1?'s':''}</span></div><div class="k"><b>${bestStreakAll()}</b><span>meilleure série</span></div>
-    ${delta?`<div class="delta">${delta}</div>`:''}</div></div></div>`;
-  const kin=k=>shotsOf(db.sessions.filter(x=>x.kind===k),'all');
-  h+=`<div class="card"><h3>Global · Entraînement · Match</h3><div class="tiles">${[['Global',all],['Entraînement',kin('training')],['Match',kin('match')]].map(([l,a])=>`<div class="tile">${ring(a.length?pct(sumShots(a),a.length):null,76,'',true)}<b>${l}</b><span>${a.length?sumShots(a)+'/'+a.length:'aucun tir'}</span></div>`).join('')}</div></div>`;
-  const bt=agg(all,x=>x.ty||'none'),tk=Object.keys(TYPES).filter(k=>['ft','2','3'].includes(k)||bt[k]);
-  h+=`<div class="card"><h3>Par type de tir</h3><div class="tiles">${tk.map(k=>{const a=bt[k];return `<div class="tile">${ring(a?pct(a.m,a.n):null,76,'',true)}<b>${TYPES[k]}</b><span>${a?a.m+'/'+a.n:'aucun tir'}</span></div>`}).join('')}</div></div>`;
-  h+=homeGoals();
-  h+=heatCard('Carte de chaleur · Global',all)+heatCard('Carte de chaleur · Entraînement',kin('training'))+heatCard('Carte de chaleur · Match',kin('match'));
-  return h;
+  if(!all.length)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre carte de chaleur apparaîtra ici.</div>`;
+  return h+heatCard('Carte de chaleur · Global',all);
 }
 function layout(){
   try{const t=$('#topbar'),b=$('#bottombar'),m=$('#main');
@@ -3046,9 +3031,95 @@ function wkCard(){
   const msg=need<=0?'Objectif atteint, bravo 🎉':need>7-wd+1?'Semaine chargée à rattraper : pas grave, reprends dès demain 💪':'Plus que '+need+' séance'+(need>1?'s':'')+' pour atteindre ton objectif.';
   return `<div class="card"><label class="row"><span><b>🗓 Cette semaine : ${n}/${t} séance${t>1?'s':''}</b><br><small class="mut">${msg}</small></span><select data-c="wk" aria-label="Séances par semaine">${[1,2,3,4,5,6,7].map(v=>`<option value="${v}"${v===t?' selected':''}>${v} / sem.</option>`).join('')}</select></label><div class="gbar"><i style="width:${Math.min(100,Math.round(100*n/t))}%"></i></div></div>`;
 }
-const _vhome=viewHome;viewHome=function(){return bkCard()+wkCard()+_vhome()};
+/* ===== Plusieurs joueurs : db.sessions = sessions du joueur actif, les autres sont rangées dans db.others ===== */
+function plEnsure(){
+  if(!Array.isArray(db.players)||!db.players.length){db.players=[{id:'p0',name:'Moi'}];db.pid='p0'}
+  if(!db.others||typeof db.others!=='object')db.others={};
+  if(!db.players.some(p=>p.id===db.pid))db.pid=db.players[0].id;
+}
+plEnsure();
+const plName=id=>(db.players.find(p=>p.id===id)||{}).name||'?';
+const plBusy=()=>{if(active()){toast('Terminez la session en cours avant de changer de joueur');return true}return false};
+function plSwitch(id){plEnsure();if(id===db.pid||plBusy())return;db.others[db.pid]=db.sessions;db.sessions=db.others[id]||[];delete db.others[id];db.pid=id;db.activeId=null;save();refresh()}
+function plAdd(){const n=(prompt('Nom du nouveau joueur ?')||'').trim().slice(0,20);if(!n)return;if(db.players.some(p=>p.name.toLowerCase()===n.toLowerCase())){toast('Ce nom existe déjà');return}const id='p'+uid();db.players.push({id,name:n});db.others[id]=[];save();refresh()}
+function plRename(){const n=(prompt('Nouveau nom pour '+plName(db.pid)+' ?',plName(db.pid))||'').trim().slice(0,20);if(!n)return;db.players.find(p=>p.id===db.pid).name=n;save();refresh()}
+function plDelete(){
+  if(db.players.length<2||plBusy())return;
+  if(!confirm('Supprimer '+plName(db.pid)+' et tout son historique ('+db.sessions.length+' sessions) ? Pensez à faire une sauvegarde.'))return;
+  const old=db.pid,nx=db.players.find(p=>p.id!==old).id;db.players=db.players.filter(p=>p.id!==old);db.sessions=db.others[nx]||[];delete db.others[nx];db.pid=nx;db.activeId=null;save();refresh();
+}
+function plRow(){
+  plEnsure();
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${db.players.map(p=>`<button class="btn${p.id===db.pid?' pri':''}" data-a="plsw" data-id="${esc(p.id)}">👤 ${esc(p.name)}</button>`).join('')}<button class="btn" data-a="plnew" aria-label="Ajouter un joueur">＋</button><button class="btn" data-a="duel">⚔ Duel</button></div>`;
+}
+function plManage(){
+  plEnsure();
+  return `<div class="card"><h3>👥 Joueurs</h3><p class="mut small" style="margin:0 0 8px">Chaque joueur a son propre historique et ses statistiques. Joueur actif : <b>${esc(plName(db.pid))}</b>. Changez de joueur depuis l’accueil.</p><button class="btn block" data-a="plren">✎ Renommer ${esc(plName(db.pid))}</button><button class="btn block" data-a="plnew">＋ Ajouter un joueur</button><button class="btn block" data-a="duel">⚔ Lancer un duel</button>${db.players.length>1?`<button class="btn block danger" data-a="pldel">Supprimer ${esc(plName(db.pid))}</button>`:''}</div>`;
+}
+/* ===== Mode duel : deux joueurs, même exercice, tir chacun leur tour ===== */
+let DU=null;
+const duPts=a=>a.reduce((p,h)=>p+PT(h),0);
+function duelOpen(){
+  plEnsure();
+  if(db.players.length<2){toast('Ajoutez d’abord un deuxième joueur (bouton ＋)');return}
+  if(active()){toast('Terminez la session en cours avant un duel');return}
+  if(DU)return;
+  DU={st:'setup',a:db.players[0].id,b:db.players[1].id,n:10,z:'',ty:'3',sh:[[],[]],el:document.createElement('div')};
+  DU.el.className='nxc duel';DU.el.addEventListener('click',duelClick);DU.el.addEventListener('change',duelChange);
+  document.body.appendChild(DU.el);duelRender();
+}
+function duelClose(){if(!DU)return;DU.el.remove();DU=null}
+function duelChange(e){
+  const k=e.target.dataset.k;if(!k||!DU)return;const v=e.target.value;
+  if(k==='n')DU.n=+v;else if(k==='z'){DU.z=v;if(v)DU.ty=TZ[v]||'2'}else DU[k]=v;
+  if(DU.a===DU.b){const o=db.players.find(p=>p.id!==DU[k]);if(o&&(k==='a'||k==='b'))DU[k==='a'?'b':'a']=o.id}
+  duelRender();
+}
+function duelTurn(){return DU.sh[0].length<DU.n?0:DU.sh[1].length<DU.n?1:2}
+function duelClick(e){
+  const b=e.target.closest('[data-d]');
+  if(!b){if(e.target===DU.el&&DU.st==='setup')duelClose();return}
+  const d=b.dataset.d;
+  if(d==='start'){DU.sh=[[],[]];DU.st='play'}
+  else if(d==='ok'||d==='ko'){const t=duelTurn();if(t<2){DU.sh[t].push({m:d==='ok'?1:0,ty:DU.ty,z:DU.z||(DU.ty==='ft'?'ft':null)});try{beep(d)}catch(x){}}if(duelTurn()===2)DU.st='end'}
+  else if(d==='undo'){const t=Math.min(duelTurn(),1),a=DU.sh[duelTurn()===2?1:t];if(a.length)a.pop();else if(t===1&&DU.sh[0].length)DU.sh[0].pop();DU.st='play'}
+  else if(d==='rematch'){DU.sh=[[],[]];DU.st='setup'}
+  else if(d==='close'){duelClose();return}
+  else if(d==='save'){duelSave();return}
+  duelRender();
+}
+function duelSave(){
+  const t0=Date.now();
+  [0,1].forEach(i=>{
+    const pid=i?DU.b:DU.a,opp=plName(i?DU.a:DU.b);
+    const s={id:uid(),kind:'training',date:todayISO(),createdAt:t0,opp:'',place:'',ex:'Duel',durMin:null,note:'Duel contre '+opp,defType:null,status:'done',elapsed:0,segStart:null,lastTick:t0,shots:DU.sh[i].map((h,k)=>({t:t0+k,m:h.m,ty:h.ty,z:h.z,s:null,e:0}))};
+    if(pid===db.pid)db.sessions.push(s);else(db.others[pid]=db.others[pid]||[]).push(s);
+  });
+  save();duelClose();toast('Duel enregistré dans les deux historiques');refresh();
+}
+function duelRender(){
+  const nm=[plName(DU.a),plName(DU.b)],opt=(v,t,c)=>`<option value="${v}"${c?' selected':''}>${t}</option>`,pl=c=>db.players.map(p=>opt(p.id,esc(p.name),p.id===c)).join('');
+  const sc=nm.map((n,i)=>{const a=DU.sh[i];return `<div style="flex:1;text-align:center"><div class="small mut">${esc(n)}</div><b style="font-size:28px">${duPts(a)}</b><div class="small mut">${a.filter(h=>h.m).length}/${a.length} tirs</div></div>`}).join('<div style="align-self:center;font-weight:800">⚔</div>');
+  let h='';
+  if(DU.st==='setup'){
+    h=`<b>⚔ Duel</b><label class="fld"><span>Joueur 1</span><select data-k="a">${pl(DU.a)}</select></label><label class="fld"><span>Joueur 2</span><select data-k="b">${pl(DU.b)}</select></label>
+    <label class="fld"><span>Tirs par joueur</span><select data-k="n">${[5,10,15,20].map(v=>opt(v,v,DU.n===v)).join('')}</select></label>
+    <label class="fld"><span>Zone</span><select data-k="z">${opt('','Libre (toutes zones)',!DU.z)}${Object.keys(TZ).filter(z=>ZONES[z]).map(z=>opt(z,esc(ZONES[z]),DU.z===z)).join('')}</select></label>
+    <label class="fld"><span>Type de tir</span><select data-k="ty"${DU.z?' disabled':''}>${['2','3','ft'].map(v=>opt(v,TYPES[v]||v,DU.ty===v)).join('')}</select></label>
+    <div class="nxc-r" style="margin-top:12px"><button class="btn xl" data-d="close">Annuler</button><button class="btn xl pri" data-d="start">C’est parti</button></div>`;
+  }else if(DU.st==='play'){
+    const t=duelTurn(),k=DU.sh[t].length+1;
+    h=`<div style="display:flex;gap:8px;margin-bottom:10px">${sc}</div><div class="big">Tour de ${esc(nm[t])}</div><div class="small mut" style="text-align:center;margin-bottom:10px">Tir ${k}/${DU.n} · ${esc(DU.z?ZONES[DU.z]:'Libre')} · ${esc(TYPES[DU.ty]||'')}</div>
+    <div class="nxc-r"><button class="btn xl pri" data-d="ok">✓ Réussi</button><button class="btn xl" data-d="ko">✕ Raté</button></div><button class="btn block" data-d="undo" style="margin-top:8px">↶ Annuler le dernier tir</button><button class="btn block" data-d="close" style="margin-top:4px">Abandonner</button>`;
+  }else{
+    const p0=duPts(DU.sh[0]),p1=duPts(DU.sh[1]),w=p0===p1?'Égalité !':'🏆 '+nm[p0>p1?0:1]+' gagne !';
+    h=`<div class="big">${esc(w)}</div><div style="display:flex;gap:8px;margin-bottom:12px">${sc}</div><button class="btn pri block xl" data-d="save">Enregistrer dans les historiques</button><button class="btn block" data-d="rematch" style="margin-top:8px">↻ Revanche</button><button class="btn block" data-d="close" style="margin-top:4px">Fermer sans enregistrer</button>`;
+  }
+  DU.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
+}
+const _vhome=viewHome;viewHome=function(){return plRow()+bkCard()+_vhome()};
 const _vstats=viewStats;viewStats=function(){return _vstats()+progCard()};
-const _vobj=viewObj;viewObj=function(){return _vobj()+libCard()};
+const _vobj=viewObj;viewObj=function(){return wkCard()+_vobj()+plManage()+libCard()};
 const TITLES={accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
 function render(){
   const s=active(),live=ui.tab==='saisie'&&!!s;
@@ -3181,6 +3252,7 @@ const A={
   },
   'sc-open'(){openSheet({k:'sched'})},
   lib(el){const l=LIB[+el.dataset.i];if(!l)return;(db.plans=db.plans||[]).push({id:uid(),name:l.n,ex:JSON.parse(JSON.stringify(l.ex))});save();toast('Programme ajouté : '+l.n);refresh()},
+  plsw(el){plSwitch(el.dataset.id)},plnew(){plAdd()},plren(){plRename()},pldel(){plDelete()},duel(){duelOpen()},
   'sc-evadd'(){const d=$('#evd').value,a=$('#evs').value,b=$('#eve').value,t=($('#evt').value||'').trim().slice(0,40);
     if(!d||!a||!b||hm(b)<=hm(a)){toast('Vérifiez la date et les horaires');return}
     SC.ev.push({id:scId(),date:d,s:a,e:b,t:t||'Événement'});scSave();renderSheets();refresh()},
