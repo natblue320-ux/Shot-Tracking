@@ -2059,13 +2059,29 @@ function homeGoals(){
   return h+'</div>';
 }
 function viewHome(){
-  const s=active(),all=shotsOf(db.sessions,'all');
+  const s=active(),all=shotsOf(db.sessions,'all'),n=all.length,m=sumShots(all);
   let h='';
   if(s){const sn=s.shots.length,sm=sumShots(s.shots);
     h+=`<button class="scard live" data-a="tab" data-v="saisie"><div class="l1"><span class="t">${s.status==='paused'?'⏸ Session en pause':'● Session en cours'}</span><span class="sc">${sm}/${sn} · ${fmtPct(sm,sn)}</span></div><div class="s">${esc(titleOf(s))} · touchez pour continuer</div></button>`;
   }else h+=`<button class="btn pri block xl" style="margin:0 0 12px" data-a="tab" data-v="saisie">▶ Nouvelle session</button>`;
-  if(!all.length)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre carte de chaleur apparaîtra ici.</div>`;
-  return h+heatCard('Carte de chaleur · Global',all);
+  h+=wxHomeCard();
+  if(!n)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé et votre carte de chaleur apparaîtront ici.</div>`+homeGoals();
+  const w1=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(6)),'all'),w0=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(13)&&x.date<cutoffISO(6)),'all');
+  let delta='';
+  if(w1.length&&w0.length){const d=pct(sumShots(w1),w1.length)-pct(sumShots(w0),w0.length);delta=(d>0?'▲ +'+d:d<0?'▼ −'+Math.abs(d):'＝ 0')+' pt cette semaine ('+w1.length+' tirs)'}
+  else if(w1.length)delta='7 derniers jours : '+fmtPct(sumShots(w1),w1.length)+' ('+w1.length+' tirs)';
+  const ns=db.sessions.length;
+  h+=`<div class="card"><div class="hero">${ring(pct(m,n),132,'réussite')}<div class="hero-r">
+    <div class="k"><b>${n}</b><span>tirs</span></div><div class="k"><b>${m}</b><span>réussis</span></div>
+    <div class="k"><b>${ns}</b><span>session${ns>1?'s':''}</span></div><div class="k"><b>${bestStreakAll()}</b><span>meilleure série</span></div>
+    ${delta?`<div class="delta">${delta}</div>`:''}</div></div></div>`;
+  const kin=k=>shotsOf(db.sessions.filter(x=>x.kind===k),'all');
+  h+=`<div class="card"><h3>Global · Entraînement · Match</h3><div class="tiles">${[['Global',all],['Entraînement',kin('training')],['Match',kin('match')]].map(([l,a])=>`<div class="tile">${ring(a.length?pct(sumShots(a),a.length):null,76,'',true)}<b>${l}</b><span>${a.length?sumShots(a)+'/'+a.length:'aucun tir'}</span></div>`).join('')}</div></div>`;
+  const bt=agg(all,x=>x.ty||'none'),tk=Object.keys(TYPES).filter(k=>['ft','2','3'].includes(k)||bt[k]);
+  h+=`<div class="card"><h3>Par type de tir</h3><div class="tiles">${tk.map(k=>{const a=bt[k];return `<div class="tile">${ring(a?pct(a.m,a.n):null,76,'',true)}<b>${TYPES[k]}</b><span>${a?a.m+'/'+a.n:'aucun tir'}</span></div>`}).join('')}</div></div>`;
+  h+=homeGoals();
+  h+=heatCard('Carte de chaleur · Global',all);
+  return h;
 }
 function layout(){
   try{const t=$('#topbar'),b=$('#bottombar'),m=$('#main');
