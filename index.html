@@ -1355,6 +1355,7 @@ function unlockAudio(){
 }
 let beepIdle=null;
 function beep(k){
+  try{if(db.settings.vib&&navigator.vibrate)navigator.vibrate(k==='ok'?35:k==='ko'?[50,50,50]:20)}catch(e){}
   if(!db.settings.beep||!audioCtx)return;
   try{if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});clearTimeout(beepIdle);beepIdle=setTimeout(()=>{try{audioCtx.suspend()}catch(e){}},2500)}catch(e){}
   try{const seq=k==='ok'?[[880,.16]]:k==='ko'?[[300,.28]]:k==='reach'?[[660,.1],[880,.1],[1180,.24]]:k==='next'?[[520,.08],[780,.14]]:[[620,.08],[460,.08]];let t=audioCtx.currentTime;
@@ -1534,7 +1535,7 @@ function vkFeed(rec,data,rate){
   /* Économie de batterie : en silence, le décodage (le plus gourmand) est suspendu. Il reprend dès qu'il y a du son,
      avec les 0,5 s qui précèdent pour ne pas couper le début du mot, et continue 1,4 s après la fin. */
   let e=0,k=0;for(let i=0;i<n;i+=3){e+=chunk[i]*chunk[i];k++}
-  if(Math.sqrt(e/k)>0.0035)VK.hang=1.4;else VK.hang=(VK.hang||0)-n/16000;
+  if(Math.sqrt(e/k)>(db.settings.vhigh?0.0015:0.0035))VK.hang=1.4;else VK.hang=(VK.hang||0)-n/16000;
   if(VK.hang>0){
     if(VK.pre&&VK.pre.length){for(const q of VK.pre)rec.acceptWaveformFloat(q,16000);VK.pre=[]}
     rec.acceptWaveformFloat(chunk,16000);
@@ -1697,6 +1698,7 @@ function speak(text){
     speechSynthesis.cancel();speechSynthesis.speak(u);
   }catch(e){speaking=false}
 }
+const exTip=e=>{const z=e.zone||'';return z==='ft'?'Respire et garde la même routine à chaque lancer.':/^(corner|wing|axis)/.test(z)?'Jambes fléchies, coude sous le ballon, geste final complet.':z==='paint'?'Finis fort et protège le ballon.':z?'Pieds orientés vers le panier, équilibre avant de tirer.':'Garde le même geste à chaque tir.'};
 function exSpeech(s){
   const e=curEx(s);if(!e)return '';
   const P=x=>x.replace(/\bpts\b/g,'points'),ty=e.ty||(e.zone?defTypeForZone(e.zone):'');
@@ -1704,7 +1706,7 @@ function exSpeech(s){
     +'Zone : '+(e.zone?P(ZONES[e.zone]):'toutes les zones')+'. '
     +(ty&&TYPES[ty]?'Tir : '+P(TYPES[ty])+'. ':'')
     +(e.sit&&SITS[e.sit]?'Situation : '+SITS[e.sit].toLowerCase()+'. ':'')
-    +'Objectif : '+e.target+(e.target>1?' réussis.':' réussi.');
+    +'Objectif : '+e.target+(e.target>1?' réussis. ':' réussi. ')+'Conseil : '+exTip(e);
 }
 function announceEx(s){const t=exSpeech(s);if(t)speak(t)}
 function notifyReached(s){
@@ -1757,7 +1759,7 @@ function planBar(s){
     +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')
     +row('Objectif',e.target+(e.target>1?' réussis':' réussi'));
   const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
-  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
+  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${st.m}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><div class="small mut" style="margin:6px 0">💡 ${esc(exTip(e))}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
 }
 
 /* ========== Logique de saisie ========== */
@@ -2182,9 +2184,9 @@ function sheetHTML(o){
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
-      <button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
+      <button class="btn block" data-a="bkexport">💾 Sauvegarde complète (tout)</button><button class="btn block" data-a="bkrestore">♻ Restaurer une sauvegarde</button><button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
     <p class="mut small" style="text-align:center;margin:4px 0 0">Version ${APP_VER} · stats séparées</p>`;
   }
@@ -2281,7 +2283,7 @@ const fm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2
 const fh=m=>Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 function scDefault(){
   const c=(d,s,e,t,x)=>({id:scId(),d,k:'c',s,e,t,x});
-  return {mc:20,me:45,dur:60,hol:{zone:null,tr:'keep'},off:{c:[],e:[]},items:[
+  return {mc:20,me:45,dur:60,hol:{zone:null,tr:'keep'},ev:[],off:{c:[],e:[]},items:[
     c(1,'08:58','09:53','Espagnol LV2','Chaib S. · salle 208'),c(1,'10:10','12:03','Gestion et finance','Sylla M. · salle 208'),
     c(1,'13:00','15:07','Philosophie','Deniau G. · salle 102'),c(1,'15:10','17:03','Management, sciences de gestion et numériques','Sylla M. · salle 202'),
     c(2,'08:58','09:53','Mathématiques','Valade L. · salle 125'),c(2,'10:10','12:03','Éducation physique et sportive','Maigre-Touchet O.'),
@@ -2301,10 +2303,10 @@ function scDefault(){
 const SC=(()=>{
   let o=null;
   try{const c=JSON.parse(localStorage.getItem('mt_sched')||'null');
-    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{hol:Object.assign({zone:null,tr:'keep'},c.hol||{}),off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
+    if(c&&Array.isArray(c.items))o=Object.assign({mc:20,me:45,dur:60},c,{hol:Object.assign({zone:null,tr:'keep'},c.hol||{}),ev:Array.isArray(c.ev)?c.ev:[],off:Object.assign({c:[],e:[]},c.off||{})})}catch(e){}
   const fresh=!o;if(fresh)o=scDefault();
   const n=new Date(),p=x=>String(x).padStart(2,'0'),today=n.getFullYear()+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
-  o.off.c=o.off.c.filter(d=>d>=today);o.off.e=o.off.e.filter(d=>d>=today);
+  o.ev=(o.ev||[]).filter(x=>x.date>=today);o.off.c=o.off.c.filter(d=>d>=today);o.off.e=o.off.e.filter(d=>d>=today);
   if(fresh)try{localStorage.setItem('mt_sched',JSON.stringify(o))}catch(e){}
   return o;
 })();
@@ -2354,6 +2356,7 @@ function scBusy(day){
     if(it.k==='c'){if(SC.off.c.includes(day)||ao.c)continue;out.push([hm(it.s)-SC.mc,hm(it.e)+SC.mc,it])}
     else{if(SC.off.e.includes(day)||ao.e)continue;const dep=it.dep?hm(it.dep):hm(it.s)-30;out.push([dep-SC.me,hm(it.e),it])}
   }
+  for(const x of SC.ev||[])if(x.date===day)out.push([hm(x.s)-SC.mc,hm(x.e)+SC.mc,x]);
   return out;
 }
 function scFree(day){
@@ -2367,6 +2370,7 @@ function scDayCard(day){
   const hasC=its.some(x=>x.k==='c'),hasE=its.some(x=>x.k==='e'),ao=scDayOff(day),offC=SC.off.c.includes(day)||ao.c,offE=SC.off.e.includes(day)||ao.e;
   let h=`<div class="card"><h3>📅 ${esc(wxDayName(day,true))} · cours et entraînement</h3>`;
   if(ao.why)h+=`<p class="small" style="margin:0 0 6px"><b>${ao.ferie?'🎉':'🌴'} ${esc(ao.why)}</b><span class="mut"> · pas de cours${ao.e?' ni d’entraînement':''}</span></p>`;
+  (SC.ev||[]).filter(x=>x.date===day).forEach(x=>{h+=`<div class="small" style="padding:3px 0">📌 <b>${fh(hm(x.s))}–${fh(hm(x.e))}</b> ${esc(x.t)}</div>`});
   if(!its.length)h+='<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>';
   its.forEach(it=>{
     const off=(it.k==='c'&&offC)||(it.k==='e'&&offE);
@@ -2378,6 +2382,26 @@ function scDayCard(day){
   if(hasE&&!ao.e)h+=`<button class="btn block" data-a="scoff" data-k="e" data-day="${day}" style="margin-top:8px">${offE?'✓ Pas d’entraînement ce jour (annuler)':'Pas d’entraînement ce jour'}</button>`;
   return h+`<button class="btn block" data-a="sc-open" style="margin-top:8px">✎ Modifier mon emploi du temps</button></div>`;
 }
+function bkCard(){
+  if(!db.sessions||!db.sessions.length)return '';
+  const last=db.settings.lastBackup||0,days=Math.floor((Date.now()-last)/864e5);
+  if(last&&days<14)return '';
+  return `<div class="card"><b>💾 Sauvegarde conseillée</b><p class="mut small" style="margin:4px 0 8px">${last?'Dernière sauvegarde il y a '+days+' jours.':'Vos données ne sont enregistrées que dans ce navigateur : une sauvegarde évite de tout perdre si vous changez de téléphone.'}</p><button class="btn block" data-a="bkexport">Sauvegarder maintenant</button></div>`;
+}
+(function(){
+  const fi=document.createElement('input');fi.type='file';fi.id='fbk';fi.accept='.json,application/json';fi.hidden=true;document.body.appendChild(fi);
+  fi.addEventListener('change',async()=>{
+    const f=fi.files&&fi.files[0];if(!f)return;fi.value='';
+    try{
+      const o=JSON.parse(await f.text());
+      if(!o||o.app!=='mes-tirs'||!o.db||!Array.isArray(o.db.sessions))throw 0;
+      if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+o.db.sessions.length+' sessions) ?'))return;
+      localStorage.setItem(KEY,JSON.stringify(o.db));
+      if(o.sched)localStorage.setItem('mt_sched',JSON.stringify(o.sched));
+      location.reload();
+    }catch(e){toast('Fichier de sauvegarde non reconnu')}
+  });
+})();
 function scHolCard(){
   const z=SC.hol.zone||'',now=isoD(new Date()),opt=(v,t)=>`<option value="${v}"${z===v?' selected':''}>${t}</option>`;
   const fd=(iso,opt2)=>{const a=iso.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).toLocaleDateString('fr-FR',opt2||{weekday:'short',day:'numeric',month:'short'})};
@@ -2391,6 +2415,18 @@ function scHolCard(){
   <p class="small" style="margin:8px 0 0"><b>À venir :</b> ${vacs.map(p=>esc(p[0])+' (dès le '+fd(p[1])+', reprise le '+fd(p[2])+')').join(' · ')}</p>
   <p class="small" style="margin:4px 0 0"><b>Jours fériés :</b> ${fer.map(f=>esc(f[1])+' ('+fd(f[0])+')').join(' · ')}</p>
   ${now>=VAC_END?'<p class="small" style="margin:8px 0 0">⚠️ Les dates de vacances intégrées s’arrêtent en septembre 2027 : une mise à jour de l’appli sera nécessaire.</p>':''}</div>`;
+}
+function scEvCard(){
+  const today=isoD(new Date()),list=(SC.ev||[]).filter(x=>x.date>=today).sort((a,b)=>(a.date+a.s)<(b.date+b.s)?-1:1);
+  const fd=iso=>{const a=iso.split('-').map(Number);return new Date(a[0],a[1]-1,a[2],12).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})};
+  return `<div class="card"><h3>📌 Jours exceptionnels</h3>
+  <p class="mut small" style="margin:0 0 8px">Un contrôle, un match, un stage : ce créneau est bloqué à cette date seulement, sans toucher à votre semaine type.</p>
+  ${list.map(x=>`<div class="row" style="padding:4px 0"><span class="small"><b>${esc(fd(x.date))}</b> · ${fh(hm(x.s))}–${fh(hm(x.e))} · ${esc(x.t)}</span><button class="btn" data-a="sc-evdel" data-id="${esc(x.id)}" aria-label="Supprimer">✕</button></div>`).join('')}
+  <label class="fld"><span>Date</span><input type="date" id="evd" min="${today}"></label>
+  <label class="fld"><span>Début</span><input type="time" id="evs" value="14:00"></label>
+  <label class="fld"><span>Fin</span><input type="time" id="eve" value="16:00"></label>
+  <label class="fld"><span>Intitulé</span><input type="text" id="evt" placeholder="Contrôle, match…" autocomplete="off"></label>
+  <button class="btn block" data-a="sc-evadd">＋ Ajouter</button></div>`;
 }
 function scSheet(o){
   const rowCss='width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:inherit';
@@ -2412,7 +2448,7 @@ function scSheet(o){
   <label class="fld"><span>Durée d’une séance de tirs</span>${sel('dur',[[30,'30 min'],[45,'45 min'],[60,'1 h'],[90,'1 h 30'],[120,'2 h']],SC.dur)}</label>
   <label class="fld"><span>Marge avant et après les cours</span>${sel('mc',[[0,'Aucune'],[10,'10 min'],[20,'20 min'],[30,'30 min'],[45,'45 min']],SC.mc)}</label>
   <label class="fld"><span>Préparation avant de partir à l’entraînement</span>${sel('me',[[0,'Aucune'],[15,'15 min'],[30,'30 min'],[45,'45 min'],[60,'1 h']],SC.me)}</label></div>`;
-  h+=scHolCard();
+  h+=scHolCard()+scEvCard();
   for(let d=1;d<=7;d++){
     const its=SC.items.filter(x=>x.d===d).sort((a,b)=>hm(a.s)-hm(b.s));
     h+=`<div class="card"><h3>${SC_DAYS[d-1]}</h3>`+(its.length?its.map(it=>`<button class="wxrow" data-a="sc-edit" data-id="${esc(it.id)}" style="${rowCss}"><span><b>${it.k==='e'?'🏀':'📚'} ${esc(it.t||(it.k==='e'?'Entraînement':'Cours'))}</b><br><span class="mut small">${fh(hm(it.s))}–${fh(hm(it.e))}${it.k==='e'&&it.dep?' · départ '+fh(hm(it.dep)):''}${it.x?' · '+esc(it.x):''}</span></span><span class="mut">›</span></button>`).join(''):'<p class="mut small" style="margin:0">Rien de prévu : journée libre.</p>')
@@ -2956,6 +2992,63 @@ function wxPlanCard(){
 }
 
 /* ========== Rendu principal ========== */
+/* ===== Progression : rentabilité par zone, fatigue, records ===== */
+const PT=h=>h.m?(h.ty==='3'?3:h.ty==='ft'?1:2):0;
+function progCard(){
+  const ss=(db.sessions||[]).filter(s=>s.shots&&s.shots.length);if(!ss.length)return '';
+  const by={},bk=[0,1,2,3,4,5].map(()=>({n:0,m:0}));let bestStr=0,ftStr=0,maxShots=0,bestPct=null;
+  ss.forEach(s=>{
+    let str=0,fs=0,sm=0;maxShots=Math.max(maxShots,s.shots.length);
+    s.shots.forEach((h,i)=>{
+      if(h.z&&h.z!=='ft'){const o=by[h.z]||(by[h.z]={n:0,p:0,m:0});o.n++;o.p+=PT(h);o.m+=h.m?1:0}
+      const b=bk[Math.min(5,Math.floor(i/10))];b.n++;b.m+=h.m?1:0;sm+=h.m?1:0;
+      str=h.m?str+1:0;bestStr=Math.max(bestStr,str);
+      if(h.ty==='ft'){fs=h.m?fs+1:0;ftStr=Math.max(ftStr,fs)}
+    });
+    if(s.shots.length>=20){const pc=Math.round(100*sm/s.shots.length);if(bestPct===null||pc>bestPct)bestPct=pc}
+  });
+  const zs=Object.keys(by).filter(z=>by[z].n>=5).map(z=>({z,n:by[z].n,pps:by[z].p/by[z].n,pct:Math.round(100*by[z].m/by[z].n)})).sort((a,b)=>b.pps-a.pps);
+  let h='<div class="card"><h3>📈 Progression</h3>';
+  if(zs.length){
+    h+=`<p class="small" style="margin:0 0 6px"><b>Points par tir</b> <span class="mut">(un tir à 3 points à 40 % vaut mieux qu’un tir à 2 points à 55 %)</span></p>`
+      +zs.map(o=>`<div class="small" style="margin:5px 0"><div style="display:flex;justify-content:space-between"><span>${esc(ZONES[o.z])}</span><b>${o.pps.toFixed(2)} pt/tir <span class="mut">· ${o.pct} % · ${o.n} tirs</span></b></div><div class="gbar"><i style="width:${Math.min(100,Math.round(o.pps/2*100))}%"></i></div></div>`).join('')
+      +`<p class="small" style="margin:8px 0 0">🏆 <b>Zone la plus rentable :</b> ${esc(ZONES[zs[0].z])}${zs.length>1?`<br>🎯 <b>Zone à travailler :</b> ${esc(ZONES[zs[zs.length-1].z])}`:''}</p>`;
+  }else h+='<p class="mut small" style="margin:0">Il faut au moins 5 tirs dans une zone précise (mode détaillé ou programme) pour calculer les points par tir.</p>';
+  const ok=bk.map((b,i)=>({l:i<5?(i*10+1)+'–'+(i*10+10):'51+',n:b.n,pc:b.n?Math.round(100*b.m/b.n):0})).filter(b=>b.n>=10);
+  if(ok.length>=2){
+    h+=`<p class="small" style="margin:12px 0 6px"><b>Fatigue</b> <span class="mut">· réussite selon le numéro du tir dans la séance</span></p>`
+      +ok.map(b=>`<div class="small" style="margin:4px 0;display:flex;gap:8px;align-items:center"><span style="min-width:52px">${b.l}</span><div class="gbar" style="flex:1"><i style="width:${b.pc}%"></i></div><b style="min-width:42px;text-align:right">${b.pc} %</b></div>`).join('');
+    const f=ok[0],l=ok[ok.length-1];
+    if(f.pc-l.pc>=10)h+=`<p class="small" style="margin:6px 0 0">⚠️ Tu perds ${f.pc-l.pc} points de réussite vers les tirs ${l.l} : pense à une pause, à de l’eau ou à du cardio.</p>`;
+  }
+  h+=`<p class="small" style="margin:12px 0 4px"><b>🏅 Records</b></p><div class="small">Meilleure série : <b>${bestStr}</b> · Lancers francs d’affilée : <b>${ftStr}</b><br>Plus longue séance : <b>${maxShots} tirs</b>${bestPct!==null?` · Meilleure réussite (20 tirs et +) : <b>${bestPct} %</b>`:''}</div></div>`;
+  return h;
+}
+/* ===== Bibliothèque d'exercices prêts à l'emploi ===== */
+const TZ={paint:'2',mid_l:'2',mid_c:'2',mid_r:'2',corner_l:'3',corner_r:'3',wing_l:'3',axis:'3',wing_r:'3',ft:'ft'};
+const X=(z,t,nm)=>({zone:z,ty:TZ[z],sit:'',target:t,name:nm||''});
+const LIB=[
+  {n:'Lancers francs – séries de 10',lv:'Débutant',d:'3 séries de 10 réussis, même routine à chaque lancer.',ex:[X('ft',10,'Série 1'),X('ft',10,'Série 2'),X('ft',10,'Série 3')]},
+  {n:'Finitions près du panier',lv:'Débutant',d:'Main forte puis main faible sous le panier.',ex:[X('paint',10,'Main forte'),X('paint',10,'Main faible')]},
+  {n:'Tour du monde à 2 points',lv:'Débutant',d:'5 réussis à chaque zone de mi-distance.',ex:[X('mid_l',5),X('mid_c',5),X('mid_r',5),X('paint',5)]},
+  {n:'5 spots à 3 points',lv:'Intermédiaire',d:'5 réussis depuis chaque spot à 3 points.',ex:[X('corner_l',5),X('wing_l',5),X('axis',5),X('wing_r',5),X('corner_r',5)]},
+  {n:'Séance complète',lv:'Intermédiaire',d:'Lancers, mi-distance puis 3 points.',ex:[X('ft',10),X('mid_l',5),X('mid_c',5),X('mid_r',5),X('wing_l',5),X('axis',5),X('wing_r',5)]},
+  {n:'Tour du monde complet',lv:'Confirmé',d:'8 réussis dans chacune des 10 zones.',ex:Object.keys(TZ).map(z=>X(z,8))}
+];
+function libCard(){
+  return `<div class="card"><h3>📚 Exercices prêts à l’emploi</h3><p class="mut small" style="margin:0 0 8px">Ajoutez un programme en un geste, puis lancez-le depuis une nouvelle session.</p>`
+    +LIB.map((l,i)=>`<div style="margin:8px 0"><b class="small">${esc(l.n)}</b> <span class="mut small">· ${l.lv}</span><div class="mut small">${esc(l.d)}</div><button class="btn block" data-a="lib" data-i="${i}" style="margin-top:4px">＋ Ajouter à mes programmes</button></div>`).join('')+`</div>`;
+}
+/* ===== Régularité ===== */
+function wkCard(){
+  const t=db.settings.wk||3,now=new Date(),wd=now.getDay()||7,d0=addDays(now,-(wd-1)),a=isoD(d0),b=isoD(addDays(d0,6));
+  const n=(db.sessions||[]).filter(s=>s.date>=a&&s.date<=b&&s.shots&&s.shots.length).length,need=t-n;
+  const msg=need<=0?'Objectif atteint, bravo 🎉':need>7-wd+1?'Semaine chargée à rattraper : pas grave, reprends dès demain 💪':'Plus que '+need+' séance'+(need>1?'s':'')+' pour atteindre ton objectif.';
+  return `<div class="card"><label class="row"><span><b>🗓 Cette semaine : ${n}/${t} séance${t>1?'s':''}</b><br><small class="mut">${msg}</small></span><select data-c="wk" aria-label="Séances par semaine">${[1,2,3,4,5,6,7].map(v=>`<option value="${v}"${v===t?' selected':''}>${v} / sem.</option>`).join('')}</select></label><div class="gbar"><i style="width:${Math.min(100,Math.round(100*n/t))}%"></i></div></div>`;
+}
+const _vhome=viewHome;viewHome=function(){return bkCard()+wkCard()+_vhome()};
+const _vstats=viewStats;viewStats=function(){return _vstats()+progCard()};
+const _vobj=viewObj;viewObj=function(){return _vobj()+libCard()};
 const TITLES={accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
 function render(){
   const s=active(),live=ui.tab==='saisie'&&!!s;
@@ -3087,6 +3180,19 @@ const A={
     (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('Bilan copié ✓'),()=>toast('Copie impossible sur cet appareil'));
   },
   'sc-open'(){openSheet({k:'sched'})},
+  lib(el){const l=LIB[+el.dataset.i];if(!l)return;(db.plans=db.plans||[]).push({id:uid(),name:l.n,ex:JSON.parse(JSON.stringify(l.ex))});save();toast('Programme ajouté : '+l.n);refresh()},
+  'sc-evadd'(){const d=$('#evd').value,a=$('#evs').value,b=$('#eve').value,t=($('#evt').value||'').trim().slice(0,40);
+    if(!d||!a||!b||hm(b)<=hm(a)){toast('Vérifiez la date et les horaires');return}
+    SC.ev.push({id:scId(),date:d,s:a,e:b,t:t||'Événement'});scSave();renderSheets();refresh()},
+  'sc-evdel'(el){SC.ev=SC.ev.filter(x=>x.id!==el.dataset.id);scSave();renderSheets();refresh()},
+  async bkexport(){
+    const data={app:'mes-tirs',v:1,at:new Date().toISOString(),db,sched:(()=>{try{return JSON.parse(localStorage.getItem('mt_sched')||'null')}catch(e){return null}})()};
+    const name='mes-tirs-sauvegarde-'+isoD(new Date())+'.json',file=new File([JSON.stringify(data)],name,{type:'application/json'});
+    db.settings.lastBackup=Date.now();save();
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sauvegarde Mes tirs'});refresh();return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);refresh();
+  },
+  bkrestore(){$('#fbk').click()},
   'sc-add'(el){openSheet({k:'sitem',d:{id:null,d:+el.dataset.day||1,k:'c',t:'',s:'08:00',e:'09:00',dep:'',x:''}})},
   'sc-edit'(el){const it=SC.items.find(x=>x.id===el.dataset.id);if(it)openSheet({k:'sitem',d:Object.assign({dep:'',x:''},it)})},
   'sc-type'(el){const o=topSheet();if(o&&o.d){o.d.k=el.dataset.v;renderSheets()}},
@@ -3199,6 +3305,7 @@ const C={
   mic(el){db.settings.micId=el.value||'auto';save();vkRestart();vkUiRefresh()},
   sif(el){const o=topSheet();if(!o||!o.d)return;const k=el.dataset.k;o.d[k]=k==='d'?+el.value:el.value},
   scs(el){const k=el.dataset.k;SC[k]=+el.value;scSave();refresh()},
+  wk(el){db.settings.wk=+el.value||3;save();refresh()},
   sch(el){SC.hol[el.dataset.k]=el.value||null;if(el.dataset.k==='tr'&&!el.value)SC.hol.tr='keep';scSave();refresh()}
 };
 document.addEventListener('click',e=>{unlockAudio();const el=e.target.closest('[data-a]');if(!el||el.disabled)return;const f=A[el.dataset.a];if(f)f(el,e)});
