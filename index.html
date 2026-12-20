@@ -1575,9 +1575,11 @@ function vkResult(text,fin){
   else{VK.part=c;if(c.length>VK.seen)VK.timer=setTimeout(()=>vkCommit(VK.part),300)}
   const h=$('#heard');if(h)h.innerHTML=vlogHTML();
 }
+function vkStep(n){try{n?localStorage.setItem('mt_vstep',n+'|'+Date.now()):localStorage.removeItem('mt_vstep')}catch(e){}}
 async function vkStart(){
   if(VK.on||VK.starting)return;
-  VK.starting=true;VK.err=null;VK.live=false;VK.gate=!speaking;
+  if(db.settings.vnative){VK.dead=true;VK.deadMsg='Mode léger : reconnaissance du navigateur.';if(SR)refresh();else voiceFatal('Reconnaissance du navigateur indisponible sur cet appareil.');return}
+  VK.starting=true;vkStep('start');VK.err=null;VK.live=false;VK.gate=!speaking;
   const my=++VK.gen,dead=()=>my!==VK.gen;let stream=null;
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
@@ -1586,13 +1588,14 @@ async function vkStart(){
     ctx.onstatechange=vkUiRefresh;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     vkMsg(VK.model?'Démarrage du micro…':'Chargement du moteur vocal… (quelques secondes la 1re fois)');
-    const model=await vkLoadModel();if(dead())return;
+    vkStep('model');await new Promise(r=>setTimeout(r,VK.model?0:1200));if(dead())return;
+    const model=await vkLoadModel();if(dead())return;vkStep('mic');
     vkMsg('Démarrage du micro…');
     stream=await vkOpenMic();if(dead()){stream.getTracks().forEach(t=>t.stop());return}
     let useWk=true;
     try{await vkWorklet(ctx)}catch(e){useWk=false}
     if(dead()){stream.getTracks().forEach(t=>t.stop());return}
-    const rec=new model.KaldiRecognizer(16000,VK_GRAMMAR);
+    vkStep('rec');const rec=new model.KaldiRecognizer(16000,VK_GRAMMAR);
     rec.on('result',m=>vkResult(m.result&&m.result.text,true));
     rec.on('partialresult',m=>vkResult(m.result&&m.result.partial,false));
     rec.on('error',m=>vlogSys('erreur reconnaissance : '+(m&&m.error||'?')));
@@ -1604,8 +1607,9 @@ async function vkStart(){
     const tr=stream.getAudioTracks()[0];
     tr.addEventListener('ended',()=>{if(VK.stream===stream){vkStop();setTimeout(syncVoice,500)}});
     Object.assign(VK,{rec,src,node,mute,stream,on:true,live:true,msg:'',devLabel:tr.label||'micro',pos:0,acc:0,cnt:0,hang:0,pre:[],seen:0,part:[],ent:null});
-    VK.starting=false;vkUiRefresh();
+    VK.starting=false;vkStep(null);vkUiRefresh();
   }catch(e){
+    vkStep(null);
     if(stream&&VK.stream!==stream)try{stream.getTracks().forEach(t=>t.stop())}catch(_){}
     if(dead())return;
     const n=e&&e.name;
@@ -1623,7 +1627,7 @@ function voiceCrash(m){
   else{db.settings.voice=false;save();toast('Commande vocale indisponible (mémoire insuffisante). Utilisez les boutons.');refresh()}
 }
 function vkStop(){
-  VK.gen++;VK.starting=false;VK.on=false;VK.live=false;VK.gate=true;clearTimeout(VK.timer);VK.seen=0;VK.part=[];VK.ent=null;
+  vkStep(null);VK.gen++;VK.starting=false;VK.on=false;VK.live=false;VK.gate=true;clearTimeout(VK.timer);VK.seen=0;VK.part=[];VK.ent=null;
   try{VK.rec&&VK.rec.remove()}catch(e){}VK.rec=null;
   try{if(VK.node){if(VK.node.port)VK.node.port.onmessage=null;else VK.node.onaudioprocess=null;VK.node.disconnect()}}catch(e){}VK.node=null;
   try{VK.src&&VK.src.disconnect()}catch(e){}VK.src=null;VK.mute=null;
@@ -2199,7 +2203,7 @@ function sheetHTML(o){
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('simple','🌱 Mode simple','Cache les statistiques avancées (idéal pour débuter)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('simple','🌱 Mode simple','Cache les statistiques avancées (idéal pour débuter)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${sw('vnative','🪶 Moteur vocal léger','Utilise la reconnaissance du navigateur : moins de mémoire, mais internet requis. Rouvrez l’appli après changement.')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
       <button class="btn block" data-a="bkexport">💾 Sauvegarde complète (tout)</button><button class="btn block" data-a="bkrestore">♻ Restaurer une sauvegarde</button><button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
@@ -3256,6 +3260,13 @@ function archiveOld(){
   if(n)save();return n;
 }
 archiveOld();
+(function(){
+  let st=null;try{st=localStorage.getItem('mt_vstep')}catch(e){}
+  if(st){try{localStorage.removeItem('mt_vstep')}catch(e){}
+    db.settings.vnative=true;db.settings.vcrash=String(st).split('|')[0];save();
+    setTimeout(()=>{try{toast('La page a planté pendant le chargement du moteur vocal (étape : '+db.settings.vcrash+'). Mode léger activé : reconnaissance du navigateur.')}catch(e){}},900)}
+  if(db.settings.vnative){VK.dead=true;VK.deadMsg='Mode léger : reconnaissance du navigateur.'}
+})();
 function storageCard(){
   let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}
   const pc=Math.min(100,Math.round(used/5e6*100)),mo=(used/1e6).toFixed(2).replace('.',',');
