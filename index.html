@@ -454,6 +454,18 @@ p,.small,.mut{text-wrap:pretty}
 .court.hm{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .45s var(--ease-out);touch-action:pan-y}
 #nav button.on svg{transform:translateY(-2px) scale(1.1);transition:transform .25s var(--ease-out)}
 @media (update:slow),(prefers-reduced-motion:reduce){#main.tin>*,.pl-ok,#live.pop{animation:none!important}.court.hm{transform:none!important}}
+/* ===== Fluidité : effets simples, peu de couches, rien de lourd ===== */
+#main{perspective:none}
+#main.tin>*{animation:card3d .34s var(--ease-out) both;animation-delay:calc(var(--i,0)*30ms);will-change:transform,opacity}
+#main.tin>*:nth-child(n+5){animation:none;will-change:auto}
+@keyframes card3d{from{opacity:.6;transform:perspective(800px) rotateX(5deg) translateY(10px)}}
+@keyframes nxcUp{from{opacity:.6;transform:translateY(14px) scale(.98)}}
+.btn:active,button.card:active,.scard:active{transform:scale(.97)}
+#live.pop{animation:livePop .3s var(--ease-out)}
+@keyframes livePop{from{transform:scale(1.015)}}
+.pl-ok{animation:none}
+.court.hm{transform:none!important;transition:none;will-change:auto}
+.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important}
 </style>
 </head>
 <body>
@@ -2236,7 +2248,7 @@ function sheetHTML(o){
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('simple','🌱 Mode simple','Cache les statistiques avancées (idéal pour débuter)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${sw('vnative','🪶 Moteur vocal léger','Utilise la reconnaissance du navigateur : moins de mémoire, mais internet requis. Rouvrez l’appli après changement.')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('simple','🌱 Mode simple','Cache les statistiques avancées (idéal pour débuter)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${sw('vnative','🪶 Moteur vocal léger','Utilise la reconnaissance du navigateur : moins de mémoire, mais internet requis. Rouvrez l’appli après changement.')}${sw('lite','🐢 Animations réduites','Désactive les animations si l’appli est saccadée sur ton téléphone')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
       <button class="btn block" data-a="bkexport">💾 Sauvegarde complète (tout)</button><button class="btn block" data-a="bkrestore">♻ Restaurer une sauvegarde</button><button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
@@ -3435,20 +3447,15 @@ function duelRender(){
   DU.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
 }
 let _lastTab=null;const _rf=refresh;
-refresh=function(){const t=ui.tab;_rf.apply(this,arguments);if(t!==_lastTab){_lastTab=t;const m=$('#main');if(m){m.classList.remove('tin');[...m.children].slice(0,7).forEach((c,k)=>c.style.setProperty('--i',k));void m.offsetWidth;m.classList.add('tin');setTimeout(()=>m.classList.remove('tin'),1000)}}
+refresh=function(){const t=ui.tab;_rf.apply(this,arguments);if(t!==_lastTab){_lastTab=t;const m=$('#main');if(m){m.classList.remove('tin');[...m.children].slice(0,4).forEach((c,k)=>c.style.setProperty('--i',k));requestAnimationFrame(()=>{m.classList.add('tin');setTimeout(()=>m.classList.remove('tin'),700)});
+    if(!db.settings.liteChecked){db.settings.liteChecked=1;let last=performance.now(),slow=0,f=0;
+      const tk=n=>{const d=n-last;last=n;if(++f>2&&d>45)slow++;if(f<30)requestAnimationFrame(tk);else if(slow>=4){db.settings.lite=true;save();document.documentElement.classList.add('lite');toast('Animations réduites automatiquement pour plus de fluidité (réglable dans les réglages)')}};requestAnimationFrame(tk)}}}
+  document.documentElement.classList.toggle('lite',!!db.settings.lite);
   const a=active(),n=a?a.shots.length:-1,l=$('#live');
   if(l&&n>_lastN&&_lastN>=0){l.classList.remove('pop');void l.offsetWidth;l.classList.add('pop');setTimeout(()=>l.classList.remove('pop'),600)}
   _lastN=n};
 let _lastN=-1;
-/* Inclinaison 3D de la carte de chaleur au toucher ou à la souris */
-(function(){
-  const rs=()=>document.querySelectorAll('.court.hm').forEach(c=>{c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg');c.style.transition=''});
-  const mv=e=>{const c=e.target.closest&&e.target.closest('.court.hm');if(!c)return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
-    c.style.transition='transform .08s linear';c.style.setProperty('--ry',(x*10).toFixed(1)+'deg');c.style.setProperty('--rx',(-y*8).toFixed(1)+'deg')};
-  document.addEventListener('pointermove',mv,{passive:true});document.addEventListener('pointerdown',mv,{passive:true});
-  ['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,rs,{passive:true,capture:true}));
-  document.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('.court.hm')&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.court.hm')))rs()},{passive:true});
-})();
+
 const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+bkCard()+rcPrompt()+tnDue()+dayPlan()+_vhome()};
 const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+(db.settings.simple?'':progCard())};
 const _vobj=viewObj;viewObj=function(){return wkCard()+_vobj()+ivCard()+plManage()+libCard()+trashCard()+storageCard()};
