@@ -14,10 +14,6 @@ var VRX=/wasm|webassembly|memory|abort|out of|vosk|kaldi|worklet|audiocontext|re
 function voiceErr(m){try{if(VRX.test(String(m))||(typeof VK!=='undefined'&&(VK.starting||VK.on))){if(typeof voiceCrash==='function')voiceCrash(String(m));return true}}catch(x){}return false}
 window.__errs=[];function lg(m){try{window.__errs.push(String(m).slice(0,160))}catch(x){}}
 window.addEventListener('error',function(e){lg((e.message||'')+(e.lineno?' @'+e.lineno:''));if(voiceErr(e.message))return;show((e.message||'Erreur')+(e.lineno?' (ligne '+e.lineno+')':''))});
-window.__blank=function(){var m=document.getElementById('main'),t=m?(m.innerText||'').trim():'';
-  if(t.length>15||document.getElementById('mtfix'))return;
-  show('Page vide après chargement. '+(window.__errs.length?'Erreurs : '+window.__errs.slice(0,4).join(' | '):'Aucune erreur JavaScript détectée.')+' · '+(window.__memStore?'stockage bloqué · ':'')+navigator.userAgent.replace(/^Mozilla\/5.0 /,'').slice(0,80))};
-window.addEventListener('load',function(){setTimeout(window.__blank,4500)});
 window.addEventListener('unhandledrejection',function(e){var m=e.reason&&e.reason.message||String(e.reason);lg('rejet: '+m);if(/Vosk|model|microphone|NotAllowed|Permission|AbortError|fetch|Failed to fetch|NetworkError|Load failed|SecurityError|NotSupported|not supported|sandbox|persist|storage|quota/i.test(m))return;if(voiceErr(m))return;show(m)});
 })();
 </script>
@@ -421,56 +417,13 @@ body::before{will-change:transform;transform:translateZ(0)}
 .hmleg{display:flex;align-items:center;gap:8px;max-width:440px;margin:8px auto 0;font-size:11px;color:var(--muted)}
 .hmleg i{flex:1;height:8px;border-radius:99px;background:linear-gradient(90deg,#ff1f3d,#ffb81c 50%,#10f26b);box-shadow:0 0 10px rgba(255,184,28,.25),inset 0 0 0 1px rgba(255,255,255,.18)}
 /* ===== Économie de batterie : pas de flou d'arrière-plan, pas d'animation sans fin ===== */
-#hdr,#actions,#nav,#live,.pn,.bd,#toast,.card,.scard,.kpi{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
-#hdr,#actions,#nav,#live,.pn,#toast{background:var(--panel)}
 .hmg{animation:none!important;will-change:auto!important}
 .undo.nxt.hit::after{animation-iteration-count:4!important;will-change:auto!important}
 body::before{will-change:auto!important}
 .duel{align-items:center}.duel .nxc-b{max-height:92vh;overflow:auto;text-align:left}.duel .big{font-size:22px;font-weight:800;text-align:center;margin:8px 0}.duel .fld{display:block;margin-top:10px}
 #nav{display:grid!important;grid-template-columns:repeat(7,1fr)!important;gap:0!important}#nav button{min-width:0!important;padding-left:1px!important;padding-right:1px!important;font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* ===== Finitions : mouvement discret (transform et opacité seulement, une seule fois, < 300 ms) ===== */
-:root{--ease-out:cubic-bezier(.23,1,.32,1)}
-.btn,button.card,.scard,#nav button,.dot,.pl-re{transition:transform .16s var(--ease-out),background-color .16s var(--ease-out),opacity .16s var(--ease-out);-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.btn:active,button.card:active,.scard:active,.dot:active,.pl-re:active{transform:scale(.97)}
-#nav button:active{transform:scale(.9)}
-.nxc{animation:nxcIn .18s var(--ease-out)}
-.nxc-b{animation:nxcUp .28s var(--ease-out)}
-@keyframes nxcIn{from{opacity:.55}}
-@keyframes nxcUp{from{opacity:.55;transform:translateY(16px) scale(.985)}}
-#main.tin{animation:tabIn .24s var(--ease-out)}
-@keyframes tabIn{from{opacity:.55;transform:translateY(6px)}}
-:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-h1,h2,h3,.big,.empty b{text-wrap:balance}
-p,.small,.mut{text-wrap:pretty}
-.k b,.pl-c,.big,.hero b,.gbar+b,time{font-variant-numeric:tabular-nums}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
-@media (update:slow),(prefers-reduced-motion:reduce){.nxc,.nxc-b,#main.tin{animation:none!important}}
-/* ===== Effets 3D discrets : transform seulement, une seule fois, jamais bloquants ===== */
-#main{perspective:1100px}
-#main.tin{animation:none}
-#main.tin>*{animation:card3d .5s var(--ease-out) both;animation-delay:calc(var(--i,0)*45ms);transform-origin:50% 0}
-@keyframes card3d{from{opacity:.55;transform:perspective(900px) rotateX(14deg) translateY(14px) translateZ(-30px)}}
-@keyframes nxcUp{from{opacity:.55;transform:perspective(900px) rotateX(12deg) translateY(20px) scale(.97)}}
-.btn:active,button.card:active,.scard:active{transform:perspective(500px) translateZ(-10px) scale(.97)}
-#live.pop{animation:livePop .42s var(--ease-out);transform-origin:50% 100%}
-@keyframes livePop{from{transform:perspective(700px) rotateX(-8deg) scale(1.02)}}
-.pl-ok{animation:flip3d .6s var(--ease-out);transform-origin:50% 0}
-@keyframes flip3d{from{opacity:.55;transform:perspective(600px) rotateX(-75deg)}}
-.court.hm{transform:perspective(800px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .45s var(--ease-out);touch-action:pan-y}
-#nav button.on svg{transform:translateY(-2px) scale(1.1);transition:transform .25s var(--ease-out)}
-@media (update:slow),(prefers-reduced-motion:reduce){#main.tin>*,.pl-ok,#live.pop{animation:none!important}.court.hm{transform:none!important}}
-/* ===== Fluidité : effets simples, peu de couches, rien de lourd ===== */
-#main{perspective:none}
-#main.tin>*{animation:card3d .34s var(--ease-out) both;animation-delay:calc(var(--i,0)*30ms);will-change:transform,opacity}
-#main.tin>*:nth-child(n+5){animation:none;will-change:auto}
-@keyframes card3d{from{opacity:.6;transform:perspective(800px) rotateX(5deg) translateY(10px)}}
-@keyframes nxcUp{from{opacity:.6;transform:translateY(14px) scale(.98)}}
-.btn:active,button.card:active,.scard:active{transform:scale(.97)}
-#live.pop{animation:livePop .3s var(--ease-out)}
-@keyframes livePop{from{transform:scale(1.015)}}
-.pl-ok{animation:none}
-.court.hm{transform:none!important;transition:none;will-change:auto}
-.lite *,.lite *::before,.lite *::after{animation:none!important;transition:none!important}
+/* ===== Tout à plat : aucune animation ni transition ===== */
+*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 </style>
 </head>
 <body>
@@ -2156,9 +2109,9 @@ function viewHome(){
     <div class="k"><b>${ns}</b><span>session${ns>1?'s':''}</span></div><div class="k"><b>${bestStreakAll()}</b><span>meilleure série</span></div>
     ${delta?`<div class="delta">${delta}</div>`:''}</div></div></div>`;
   const kin=k=>shotsOf(db.sessions.filter(x=>x.kind===k),'all');
-  if(!db.settings.simple)h+=`<div class="card"><h3>Global · Entraînement · Match</h3><div class="tiles">${[['Global',all],['Entraînement',kin('training')],['Match',kin('match')]].map(([l,a])=>`<div class="tile">${ring(a.length?pct(sumShots(a),a.length):null,76,'',true)}<b>${l}</b><span>${a.length?sumShots(a)+'/'+a.length:'aucun tir'}</span></div>`).join('')}</div></div>`;
+  h+=`<div class="card"><h3>Global · Entraînement · Match</h3><div class="tiles">${[['Global',all],['Entraînement',kin('training')],['Match',kin('match')]].map(([l,a])=>`<div class="tile">${ring(a.length?pct(sumShots(a),a.length):null,76,'',true)}<b>${l}</b><span>${a.length?sumShots(a)+'/'+a.length:'aucun tir'}</span></div>`).join('')}</div></div>`;
   const bt=agg(all,x=>x.ty||'none'),tk=Object.keys(TYPES).filter(k=>['ft','2','3'].includes(k)||bt[k]);
-  if(!db.settings.simple)h+=`<div class="card"><h3>Par type de tir</h3><div class="tiles">${tk.map(k=>{const a=bt[k];return `<div class="tile">${ring(a?pct(a.m,a.n):null,76,'',true)}<b>${TYPES[k]}</b><span>${a?a.m+'/'+a.n:'aucun tir'}</span></div>`}).join('')}</div></div>`;
+  h+=`<div class="card"><h3>Par type de tir</h3><div class="tiles">${tk.map(k=>{const a=bt[k];return `<div class="tile">${ring(a?pct(a.m,a.n):null,76,'',true)}<b>${TYPES[k]}</b><span>${a?a.m+'/'+a.n:'aucun tir'}</span></div>`}).join('')}</div></div>`;
   h+=homeGoals();
   h+=heatCard('Carte de chaleur · Global',all);
   return h;
@@ -2265,7 +2218,7 @@ function sheetHTML(o){
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('simple','🌱 Mode simple','Cache les statistiques avancées (idéal pour débuter)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${sw('vnative','🪶 Moteur vocal léger','Utilise la reconnaissance du navigateur : moins de mémoire, mais internet requis. Rouvrez l’appli après changement.')}${sw('lite','🐢 Animations réduites','Désactive les animations si l’appli est saccadée sur ton téléphone')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « marqué », « raté » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${sw('vhigh','🎚 Micro très sensible','Si une commande vocale n’est pas entendue (consomme un peu plus)')}${sw('vnative','🪶 Moteur vocal léger','Utilise la reconnaissance du navigateur : moins de mémoire, mais internet requis. Rouvrez l’appli après changement.')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
       <button class="btn block" data-a="bkexport">💾 Sauvegarde complète (tout)</button><button class="btn block" data-a="bkrestore">♻ Restaurer une sauvegarde</button><button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
@@ -3171,7 +3124,7 @@ function mmClick(e){
   const b=e.target.closest('[data-m]');if(!b){return}
   const d=b.dataset.m,g=k=>MM.el.querySelector('#mm_'+k);
   if(d==='cancel'){mmClose();return}
-  if(d==='del'){if(confirm('Supprimer ce match ? Il restera 30 jours dans la corbeille.')){const mm0=(db.matches||[]).find(x=>x.id===MM.id);if(mm0)trashAdd('m',mm0);db.matches=(db.matches||[]).filter(x=>x.id!==MM.id);save();mmClose();refresh()}return}
+  if(d==='del'){if(confirm('Supprimer ce match ? Il restera 7 jours dans la corbeille.')){const mm0=(db.matches||[]).find(x=>x.id===MM.id);if(mm0)trashAdd('m',mm0);db.matches=(db.matches||[]).filter(x=>x.id!==MM.id);save();mmClose();refresh()}return}
   if(d==='save'){
     const v={id:MM.id||uid(),pid:db.pid,created:(MM.v.created||Date.now()),date:g('date').value||todayISO(),opp:g('opp').value.trim().slice(0,40),place:g('place').value.trim().slice(0,40),loc:g('loc').value,starter:g('starter').value==='1',min:g('min').value,us:g('us').value,them:g('them').value,note:g('note').value.trim().slice(0,600)};
     MM_NUM.forEach(([k])=>{v[k]=g(k).value===''?0:Math.max(0,+g(k).value||0)});
@@ -3225,41 +3178,61 @@ function rcPrompt(){
   if(!p)return '';const D=rcData(p,o);if(!D.sh.length&&!D.ms.length)return '';
   return `<button class="card" data-a="rcopen" data-p="${p}" data-o="${o}" style="display:block;width:100%;text-align:left;color:inherit"><b>📝 Récap ${t} disponible</b><div class="mut small">Touchez pour voir le bilan complet.</div></button>`;
 }
-/* ===== Test de niveau mensuel : 25 tirs, 5 spots, toujours les mêmes ===== */
-const TN_SPOTS=['ft','mid_l','mid_r','paint','axis'];
+/* ===== Test de niveau mensuel : contenu modifiable (spots et nombre de tirs) ===== */
+const TN_DEF=[['ft',5],['mid_l',5],['mid_r',5],['paint',5],['axis',5]];
+const tnSpec=()=>{const sp=(db.tnSpecs||{})[db.pid];return Array.isArray(sp)&&sp.length?sp:TN_DEF};
+const tnList=()=>tnSpec().flatMap(([z,n])=>Array(n).fill(z));
 let TN=null;
 const myTests=()=>(db.tests||[]).filter(t=>(t.pid||'p0')===db.pid).sort((a,b)=>a.date.localeCompare(b.date)||a.t-b.t);
 function tnOpen(){
   if(TN)return;if(active()){toast('Terminez la session en cours avant le test');return}
-  TN={st:'intro',sh:[],el:document.createElement('div')};TN.el.className='nxc duel';TN.el.addEventListener('click',tnClick);document.body.appendChild(TN.el);tnRender();
+  TN={st:'intro',sh:[],el:document.createElement('div')};TN.el.className='nxc duel';TN.el.addEventListener('click',tnClick);
+  TN.el.addEventListener('change',e=>{const r=e.target.dataset.r;if(r==null||!TN||!TN.ed)return;const row=TN.ed[+r];if(!row)return;if(e.target.dataset.k==='z')row[0]=e.target.value;else row[1]=Math.max(1,Math.min(30,+e.target.value||1))});
+  document.body.appendChild(TN.el);tnRender();
 }
 function tnClose(){if(TN){TN.el.remove();TN=null}}
 function tnClick(e){
-  const b=e.target.closest('[data-t]');if(!b)return;const d=b.dataset.t;
+  const b=e.target.closest('[data-t]');if(!b)return;const d=b.dataset.t,L=tnList();
   if(d==='close'){tnClose();return}
   if(d==='start')TN.st='play';
-  else if(d==='ok'||d==='ko'){if(TN.sh.length<25){const z=TN_SPOTS[Math.floor(TN.sh.length/5)];TN.sh.push({m:d==='ok'?1:0,ty:TZ[z],z});try{beep(d)}catch(x){}}if(TN.sh.length===25)TN.st='end'}
+  else if(d==='ok'||d==='ko'){if(TN.sh.length<L.length){TN.sh.push({m:d==='ok'?1:0,ty:TZ[L[TN.sh.length]],z:L[TN.sh.length]});try{beep(d)}catch(x){}}if(TN.sh.length===L.length)TN.st='end'}
   else if(d==='undo'){TN.sh.pop();TN.st='play'}
   else if(d==='save'){tnSave();return}
+  else if(d==='edit'){TN.st='edit';TN.ed=JSON.parse(JSON.stringify(tnSpec()))}
+  else if(d==='add'){TN.ed.push(['mid_c',5])}
+  else if(d==='del'){TN.ed.splice(+b.dataset.r,1)}
+  else if(d==='reset'){TN.ed=JSON.parse(JSON.stringify(TN_DEF))}
+  else if(d==='saveedit'){
+    const tot=TN.ed.reduce((a,r)=>a+r[1],0);
+    if(!TN.ed.length||tot>60){toast(!TN.ed.length?'Ajoute au moins un spot':'60 tirs maximum au total');return}
+    (db.tnSpecs=db.tnSpecs||{})[db.pid]=TN.ed;save();TN.st='intro';toast('Test personnalisé enregistré')}
+  else if(d==='canceledit'){TN.st='intro'}
   tnRender();
 }
 function tnSave(){
-  const made=TN.sh.filter(h=>h.m).length,pts=TN.sh.reduce((a,h)=>a+PT(h),0),t0=Date.now();
+  const n=TN.sh.length,made=TN.sh.filter(h=>h.m).length,pts=TN.sh.reduce((a,h)=>a+PT(h),0),t0=Date.now();
   db.sessions.push({id:uid(),kind:'training',date:todayISO(),createdAt:t0,opp:'',place:'',ex:'Test de niveau',durMin:null,note:'Test de niveau mensuel',defType:null,status:'done',elapsed:0,segStart:null,lastTick:t0,shots:TN.sh.map((h,k)=>({t:t0+k,m:h.m,ty:h.ty,z:h.z,s:null,e:0}))});
-  (db.tests=db.tests||[]).push({id:uid(),pid:db.pid,date:todayISO(),t:t0,made,n:25,pts});
-  save();tnClose();toast('Test enregistré : '+made+'/25');refresh();
+  (db.tests=db.tests||[]).push({id:uid(),pid:db.pid,date:todayISO(),t:t0,made,n,pts});
+  save();tnClose();toast('Test enregistré : '+made+'/'+n);refresh();
 }
 function tnRender(){
+  const sp=tnSpec(),tot=sp.reduce((a,r)=>a+r[1],0),opt=(v,t,c)=>`<option value="${v}"${c?' selected':''}>${t}</option>`;
   let h;
   if(TN.st==='intro'){
-    h=`<b>🏁 Test de niveau</b><p class="small mut" style="margin:8px 0">25 tirs, toujours les mêmes : 5 tirs à chacun de ces spots. Refais-le chaque mois, dans les mêmes conditions, pour mesurer tes vrais progrès.</p><ol class="small" style="margin:0 0 10px 18px">${TN_SPOTS.map(z=>`<li>${esc(ZONES[z])}</li>`).join('')}</ol><div class="nxc-r"><button class="btn xl" data-t="close">Plus tard</button><button class="btn xl pri" data-t="start">Commencer</button></div>`;
+    h=`<b>🏁 Test de niveau</b><p class="small mut" style="margin:8px 0">${tot} tirs, toujours les mêmes. Refais-le chaque mois, dans les mêmes conditions, pour mesurer tes progrès.</p><ol class="small" style="margin:0 0 10px 18px">${sp.map(r=>`<li>${esc(ZONES[r[0]])} : ${r[1]} tirs</li>`).join('')}</ol><button class="btn block" data-t="edit" style="margin-bottom:10px">✎ Personnaliser le test</button><div class="nxc-r"><button class="btn xl" data-t="close">Plus tard</button><button class="btn xl pri" data-t="start">Commencer</button></div>`;
+  }else if(TN.st==='edit'){
+    h=`<b>✎ Personnaliser le test</b><p class="small mut" style="margin:6px 0 8px">Choisis les spots et le nombre de tirs à chacun (60 au total maximum). Les anciens tests restent comparés en pourcentage.</p>`
+      +TN.ed.map((r,i)=>`<div style="display:flex;gap:6px;margin:6px 0"><select data-r="${i}" data-k="z" style="flex:1">${Object.keys(TZ).filter(z=>ZONES[z]).map(z=>opt(z,esc(ZONES[z]),r[0]===z)).join('')}</select><input type="number" inputmode="numeric" min="1" max="30" data-r="${i}" data-k="n" value="${r[1]}" style="width:64px" aria-label="Nombre de tirs"><button class="btn" data-t="del" data-r="${i}" aria-label="Supprimer">✕</button></div>`).join('')
+      +`<button class="btn block" data-t="add" style="margin-top:6px">＋ Ajouter un spot</button><button class="btn block" data-t="reset" style="margin-top:4px">Revenir au test d’origine</button><div class="nxc-r" style="margin-top:12px"><button class="btn xl" data-t="canceledit">Annuler</button><button class="btn xl pri" data-t="saveedit">Enregistrer</button></div>`;
   }else if(TN.st==='play'){
-    const n=TN.sh.length,z=TN_SPOTS[Math.floor(n/5)],made=TN.sh.filter(x=>x.m).length;
-    h=`<div class="small mut" style="text-align:center">Spot ${Math.floor(n/5)+1}/5 · tir ${n%5+1}/5 · total ${made}/${n}</div><div class="big">${esc(ZONES[z])}</div><div class="gbar"><i style="width:${Math.round(n/25*100)}%"></i></div><div class="nxc-r" style="margin-top:14px"><button class="btn xl pri" data-t="ok">✓ Réussi</button><button class="btn xl" data-t="ko">✕ Raté</button></div><button class="btn block" data-t="undo" style="margin-top:8px"${n?'':' disabled'}>↶ Annuler le dernier tir</button><button class="btn block" data-t="close" style="margin-top:4px">Abandonner</button>`;
+    const L=tnList(),n=TN.sh.length,made=TN.sh.filter(x=>x.m).length;
+    let acc=0,si=0,k=n;for(let i=0;i<sp.length;i++){if(n<acc+sp[i][1]){si=i;k=n-acc;break}acc+=sp[i][1]}
+    h=`<div class="small mut" style="text-align:center">Spot ${si+1}/${sp.length} · tir ${k+1}/${sp[si][1]} · total ${made}/${n}</div><div class="big">${esc(ZONES[L[n]])}</div><div class="gbar"><i style="width:${Math.round(n/L.length*100)}%"></i></div><div class="nxc-r" style="margin-top:14px"><button class="btn xl pri" data-t="ok">✓ Réussi</button><button class="btn xl" data-t="ko">✕ Raté</button></div><button class="btn block" data-t="undo" style="margin-top:8px"${n?'':' disabled'}>↶ Annuler le dernier tir</button><button class="btn block" data-t="close" style="margin-top:4px">Abandonner</button>`;
   }else{
-    const made=TN.sh.filter(x=>x.m).length,prev=myTests().slice(-1)[0],d=prev?made-prev.made:null;
-    h=`<div class="big">${made}/25 · ${Math.round(made*4)} %</div><p class="small" style="text-align:center;margin:0 0 8px">${d===null?'Premier test : il sert de référence.':d>0?'▲ +'+d+' par rapport au dernier test 💪':d<0?'▼ '+d+' par rapport au dernier test : normal, ça varie d’un jour à l’autre.':'＝ identique au dernier test.'}</p>`
-      +TN_SPOTS.map((z,i)=>{const m=TN.sh.slice(i*5,i*5+5).filter(x=>x.m).length;return `<div class="small" style="display:flex;justify-content:space-between;padding:2px 0"><span>${esc(ZONES[z])}</span><b>${m}/5</b></div>`}).join('')
+    const n=TN.sh.length,made=TN.sh.filter(x=>x.m).length,pc=Math.round(100*made/n),prev=myTests().slice(-1)[0],d=prev?pc-Math.round(100*prev.made/(prev.n||25)):null;
+    let off=0;
+    h=`<div class="big">${made}/${n} · ${pc} %</div><p class="small" style="text-align:center;margin:0 0 8px">${d===null?'Premier test : il sert de référence.':d>0?'▲ +'+d+' points par rapport au dernier test 💪':d<0?'▼ '+d+' points par rapport au dernier test : normal, ça varie d’un jour à l’autre.':'＝ identique au dernier test.'}</p>`
+      +sp.map(r=>{const m=TN.sh.slice(off,off+r[1]).filter(x=>x.m).length;off+=r[1];return `<div class="small" style="display:flex;justify-content:space-between;padding:2px 0"><span>${esc(ZONES[r[0]])}</span><b>${m}/${r[1]}</b></div>`}).join('')
       +`<button class="btn pri block xl" data-t="save" style="margin-top:12px">Enregistrer</button><button class="btn block" data-t="close" style="margin-top:4px">Fermer sans enregistrer</button>`;
   }
   TN.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
@@ -3267,79 +3240,22 @@ function tnRender(){
 function testCard(){
   const T=myTests();
   let h=`<div class="card"><h3>🏁 Test de niveau</h3>`;
-  if(!T.length)return h+`<p class="mut small" style="margin:0 0 8px">25 tirs identiques chaque mois : la mesure la plus fiable de tes progrès.</p><button class="btn block" data-a="tntest">Passer le test</button></div>`;
-  h+=T.slice(-6).map(t=>`<div class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="min-width:74px">${esc(fmtDate(t.date))}</span><div class="gbar" style="flex:1"><i style="width:${Math.round(t.made/25*100)}%"></i></div><b style="min-width:38px;text-align:right">${t.made}/25</b></div>`).join('');
-  return h+`<button class="btn block" data-a="tntest" style="margin-top:8px">Refaire le test</button></div>`;
+  if(!T.length)return h+`<p class="mut small" style="margin:0 0 8px">Les mêmes tirs chaque mois : la mesure la plus fiable de tes progrès. Tu peux choisir les spots.</p><button class="btn block" data-a="tntest">Passer le test</button><button class="btn block" data-a="tnedit">✎ Personnaliser</button></div>`;
+  h+=T.slice(-6).map(t=>`<div class="small" style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="min-width:74px">${esc(fmtDate(t.date))}</span><div class="gbar" style="flex:1"><i style="width:${Math.round(100*t.made/(t.n||25))}%"></i></div><b style="min-width:44px;text-align:right">${t.made}/${t.n||25}</b></div>`).join('');
+  return h+`<button class="btn block" data-a="tntest" style="margin-top:8px">Refaire le test</button><button class="btn block" data-a="tnedit">✎ Personnaliser le test</button></div>`;
 }
 function tnDue(){
   if(active()||!db.sessions.length)return '';
   const T=myTests(),last=T[T.length-1];
   if(last&&last.date>cutoffISO(29))return '';
-  return `<button class="card" data-a="tntest" style="display:block;width:100%;text-align:left;color:inherit"><b>🏁 Test de niveau ${last?'du mois':'disponible'}</b><div class="mut small">${last?'Dernier test il y a plus de 30 jours. ':''}25 tirs pour mesurer ta progression.</div></button>`;
-}
-/* ===== Mode intervalles : travail / repos avec bips ===== */
-let IV=null;
-function ivOpen(){
-  if(IV)return;IV={st:'cfg',w:30,r:15,n:6,el:document.createElement('div')};IV.el.className='nxc duel';IV.el.addEventListener('click',ivClick);IV.el.addEventListener('change',ivChange);document.body.appendChild(IV.el);ivRender();
-}
-function ivStop(){if(!IV)return;clearInterval(IV.tm);IV.el.remove();IV=null;try{release()}catch(e){}}
-function ivChange(e){const k=e.target.dataset.k;if(k){IV[k]=+e.target.value;ivRender()}}
-function ivPhase(ph,sec){IV.ph=ph;IV.end=Date.now()+sec*1000;IV.last=-1}
-function ivClick(e){
-  const b=e.target.closest('[data-i]');if(!b)return;const d=b.dataset.i;
-  if(d==='close'){ivStop();return}
-  if(d==='start'){try{wake()}catch(x){}IV.st='run';IV.k=1;ivPhase('prep',3);IV.tm=setInterval(ivTick,200);try{speak('Préparez-vous')}catch(x){}}
-  else if(d==='pause'){if(IV.paused){IV.end=Date.now()+IV.rem*1000;IV.paused=false}else{IV.rem=Math.max(0,(IV.end-Date.now())/1000);IV.paused=true}}
-  ivRender();
-}
-function ivTick(){
-  if(!IV||IV.paused)return;
-  const rem=Math.ceil((IV.end-Date.now())/1000);
-  if(rem!==IV.last){IV.last=rem;if(rem>=1&&rem<=3){try{beep('undo')}catch(e){}}ivRender()}
-  if(rem>0)return;
-  if(IV.ph==='prep'){ivPhase('work',IV.w);try{beep('ok');speak('Go')}catch(e){}}
-  else if(IV.ph==='work'){if(IV.k>=IV.n){IV.st='done';clearInterval(IV.tm);try{beep('reach');speak('Terminé. Bravo.');release()}catch(e){}}else{ivPhase('rest',IV.r);try{beep('ko');speak('Repos')}catch(e){}}}
-  else{IV.k++;ivPhase('work',IV.w);try{beep('ok');speak('Go')}catch(e){}}
-  ivRender();
-}
-function ivRender(){
-  const o=(k,vals,u)=>`<label class="fld"><span>${k[1]}</span><select data-k="${k[0]}">${vals.map(v=>`<option value="${v}"${IV[k[0]]===v?' selected':''}>${v}${u}</option>`).join('')}</select></label>`;
-  let h;
-  if(IV.st==='cfg')h=`<b>⏱ Mode intervalles</b>${o(['w','Travail'],[20,30,45,60,90],' s')}${o(['r','Repos'],[10,15,20,30,60],' s')}${o(['n','Nombre de tours'],[3,4,6,8,10,12],'')}<p class="small mut" style="margin:8px 0">Idéal pour le cardio, les déplacements ou un circuit entre deux séries de tirs. Bips à 3, 2, 1 et à chaque changement.</p><div class="nxc-r"><button class="btn xl" data-i="close">Fermer</button><button class="btn xl pri" data-i="start">Démarrer</button></div>`;
-  else if(IV.st==='done')h=`<div class="big">Terminé 💪</div><p class="small mut" style="text-align:center">${IV.n} tours de ${IV.w} s</p><button class="btn pri block xl" data-i="close">Fermer</button>`;
-  else{
-    const rem=IV.paused?Math.ceil(IV.rem):Math.max(0,Math.ceil((IV.end-Date.now())/1000)),lab={prep:'Préparez-vous',work:'TRAVAIL',rest:'REPOS'}[IV.ph],col={prep:'inherit',work:'#12a150',rest:'#e08a00'}[IV.ph];
-    h=`<div class="small mut" style="text-align:center">Tour ${IV.k}/${IV.n}</div><div class="big" style="color:${col}">${lab}</div><div style="font-size:84px;font-weight:800;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums">${rem}</div><div class="nxc-r" style="margin-top:14px"><button class="btn xl" data-i="pause">${IV.paused?'▶ Reprendre':'⏸ Pause'}</button><button class="btn xl" data-i="close">■ Arrêter</button></div>`;
-  }
-  IV.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
-}
-function ivCard(){return `<div class="card"><h3>⏱ Mode intervalles</h3><p class="mut small" style="margin:0 0 8px">Minuteur travail / repos avec bips, pour le cardio et les circuits.</p><button class="btn block" data-a="ivopen">Ouvrir</button></div>`}
-/* ===== Stockage : jauge + allègement automatique des séances de plus d'un an ===== */
-function archiveOld(){
-  const lim=isoD(addDays(new Date(),-365));let n=0;
-  const f=s=>{if(s&&s.status==='done'&&!s.arch&&s.date<lim){delete s.report;s.shots=s.shots.map(h=>({m:h.m,ty:h.ty,z:h.z}));s.arch=1;n++}};
-  (db.sessions||[]).forEach(f);Object.values(db.others||{}).forEach(a=>(a||[]).forEach(f));
-  if(n)save();return n;
-}
-archiveOld();
-(function(){
-  let st=null;try{st=localStorage.getItem('mt_vstep')}catch(e){}
-  if(st){try{localStorage.removeItem('mt_vstep')}catch(e){}
-    db.settings.vnative=true;db.settings.vcrash=String(st).split('|')[0];save();
-    setTimeout(()=>{try{toast('La page a planté pendant le chargement du moteur vocal (étape : '+db.settings.vcrash+'). Mode léger activé : reconnaissance du navigateur.')}catch(e){}},900)}
-  if(db.settings.vnative){VK.dead=true;VK.deadMsg='Mode léger : reconnaissance du navigateur.'}
-})();
-function storageCard(){
-  let used=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);used+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}
-  const pc=Math.min(100,Math.round(used/5e6*100)),mo=(used/1e6).toFixed(2).replace('.',',');
-  return `<div class="card"><h3>💽 Stockage</h3><div class="gbar"><i style="width:${Math.max(2,pc)}%"></i></div><p class="small" style="margin:6px 0 0"><b>${mo} Mo</b> utilisés sur environ 5 Mo (${pc} %).</p><p class="small mut" style="margin:4px 0 0">Les séances de plus d’un an sont allégées automatiquement : tes pourcentages et tes cartes de chaleur restent identiques.${pc>=70?'<br><b>⚠️ Presque plein : fais une sauvegarde complète.</b>':''}</p></div>`;
+  return `<button class="card" data-a="tntest" style="display:block;width:100%;text-align:left;color:inherit"><b>🏁 Test de niveau ${last?'du mois':'disponible'}</b><div class="mut small">${last?'Dernier test il y a plus de 30 jours. ':''}Mesure ta progression.</div></button>`;
 }
 /* ===== Corbeille, ressenti de fin de séance, séance du jour ===== */
-const TR_MS=30*864e5;
+const TR_MS=7*864e5;
 function trashAdd(k,o){db.trash=(db.trash||[]).filter(x=>Date.now()-x.t<TR_MS);db.trash.push({id:uid(),t:Date.now(),k,pid:db.pid,o:JSON.parse(JSON.stringify(o))})}
 function trashCard(){
   const T=(db.trash||[]).filter(x=>Date.now()-x.t<TR_MS);if(!T.length)return '';
-  return `<div class="card"><h3>🗑 Corbeille</h3><p class="mut small" style="margin:0 0 6px">Les éléments supprimés sont conservés 30 jours.</p>`+T.slice().reverse().map(x=>{
+  return `<div class="card"><h3>🗑 Corbeille</h3><p class="mut small" style="margin:0 0 6px">Les éléments supprimés sont conservés 7 jours.</p>`+T.slice().reverse().map(x=>{
     const left=Math.max(1,Math.ceil((TR_MS-(Date.now()-x.t))/864e5)),lbl=x.k==='s'?'Session du '+fmtDate(x.o.date)+' · '+x.o.shots.length+' tirs':'Match du '+fmtDate(x.o.date)+(x.o.opp?' · '+x.o.opp:'');
     return `<div class="row" style="padding:4px 0"><span class="small">${esc(lbl)}<br><span class="mut">${left} j restants</span></span><button class="btn" data-a="trestore" data-id="${esc(x.id)}">↩ Restaurer</button></div>`}).join('')+`</div>`;
 }
@@ -3369,14 +3285,6 @@ function feelWarn(){
   if(r.filter(x=>x.feel.e>=4).length>=3)return `<div class="card"><b>⚠️ Semaine très chargée</b><p class="small mut" style="margin:4px 0 0">3 séances difficiles en 7 jours : prévois un jour de repos pour progresser sans te blesser.</p></div>`;
   return '';
 }
-/* Séance du jour : suggérée d'après la zone la moins rentable */
-function dayPlan(){
-  if(active())return '';
-  const by={};db.sessions.forEach(s=>s.shots.forEach(h=>{if(!h.z||h.z==='ft')return;const o=by[h.z]||(by[h.z]={n:0,p:0});o.n++;o.p+=PT(h)}));
-  const zs=Object.keys(by).filter(z=>by[z].n>=5).map(z=>({z,v:by[z].p/by[z].n})).sort((a,b)=>a.v-b.v);
-  const w=zs[0],nm=!w?'Lancers francs – séries de 10':TZ[w.z]==='3'?'5 spots à 3 points':w.z==='paint'?'Finitions près du panier':'Tour du monde à 2 points',ix=Math.max(0,LIB.findIndex(l=>l.n===nm));
-  return `<div class="card"><b>🎯 Séance du jour</b><p class="small" style="margin:4px 0 8px">${w?'Ta zone à travailler : <b>'+esc(ZONES[w.z])+'</b> ('+w.v.toFixed(2)+' pt/tir).<br>':''}Proposé : <b>${esc(LIB[ix].n)}</b> <span class="mut">· ${esc(LIB[ix].lv)}</span></p><button class="btn pri block" data-a="dayplan" data-i="${ix}">▶ Lancer cette séance</button></div>`;
-}
 /* ===== Plusieurs joueurs : db.sessions = sessions du joueur actif, les autres sont rangées dans db.others ===== */
 function plEnsure(){
   if(!Array.isArray(db.players)||!db.players.length){db.players=[{id:'p0',name:'Moi'}];db.pid='p0'}
@@ -3396,86 +3304,15 @@ function plDelete(){
 }
 function plRow(){
   plEnsure();
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${db.players.map(p=>`<button class="btn${p.id===db.pid?' pri':''}" data-a="plsw" data-id="${esc(p.id)}">👤 ${esc(p.name)}</button>`).join('')}<button class="btn" data-a="plnew" aria-label="Ajouter un joueur">＋</button><button class="btn" data-a="plren" aria-label="Renommer le joueur actif">✎</button>${db.players.length>1?'<button class="btn" data-a="pldel" aria-label="Supprimer le joueur actif">🗑</button>':''}<button class="btn" data-a="duel">⚔ Duel</button></div>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${db.players.map(p=>`<button class="btn${p.id===db.pid?' pri':''}" data-a="plsw" data-id="${esc(p.id)}">👤 ${esc(p.name)}</button>`).join('')}<button class="btn" data-a="plnew" aria-label="Ajouter un joueur">＋</button><button class="btn" data-a="plren" aria-label="Renommer le joueur actif">✎</button>${db.players.length>1?'<button class="btn" data-a="pldel" aria-label="Supprimer le joueur actif">🗑</button>':''}</div>`;
 }
 function plManage(){
   plEnsure();
-  return `<div class="card"><h3>👥 Joueurs</h3><p class="mut small" style="margin:0 0 8px">Chaque joueur a son propre historique et ses statistiques. Joueur actif : <b>${esc(plName(db.pid))}</b>. Changez de joueur depuis l’accueil.</p><button class="btn block" data-a="plren">✎ Renommer ${esc(plName(db.pid))}</button><button class="btn block" data-a="plnew">＋ Ajouter un joueur</button><button class="btn block" data-a="duel">⚔ Lancer un duel</button>${db.players.length>1?`<button class="btn block danger" data-a="pldel">Supprimer ${esc(plName(db.pid))}</button>`:''}</div>`;
+  return `<div class="card"><h3>👥 Joueurs</h3><p class="mut small" style="margin:0 0 8px">Chaque joueur a son propre historique et ses statistiques. Joueur actif : <b>${esc(plName(db.pid))}</b>. Changez de joueur depuis l’accueil.</p><button class="btn block" data-a="plren">✎ Renommer ${esc(plName(db.pid))}</button><button class="btn block" data-a="plnew">＋ Ajouter un joueur</button>${db.players.length>1?`<button class="btn block danger" data-a="pldel">Supprimer ${esc(plName(db.pid))}</button>`:''}</div>`;
 }
-/* ===== Mode duel : deux joueurs, même exercice, tir chacun leur tour ===== */
-let DU=null;
-const duPts=a=>a.reduce((p,h)=>p+PT(h),0);
-function duelOpen(){
-  plEnsure();
-  if(db.players.length<2){toast('Ajoutez d’abord un deuxième joueur (bouton ＋)');return}
-  if(active()){toast('Terminez la session en cours avant un duel');return}
-  if(DU)return;
-  DU={st:'setup',a:db.players[0].id,b:db.players[1].id,n:10,z:'',ty:'3',sh:[[],[]],el:document.createElement('div')};
-  DU.el.className='nxc duel';DU.el.addEventListener('click',duelClick);DU.el.addEventListener('change',duelChange);
-  document.body.appendChild(DU.el);duelRender();
-}
-function duelClose(){if(!DU)return;DU.el.remove();DU=null}
-function duelChange(e){
-  const k=e.target.dataset.k;if(!k||!DU)return;const v=e.target.value;
-  if(k==='n')DU.n=+v;else if(k==='z'){DU.z=v;if(v)DU.ty=TZ[v]||'2'}else DU[k]=v;
-  if(DU.a===DU.b){const o=db.players.find(p=>p.id!==DU[k]);if(o&&(k==='a'||k==='b'))DU[k==='a'?'b':'a']=o.id}
-  duelRender();
-}
-function duelTurn(){return DU.sh[0].length<DU.n?0:DU.sh[1].length<DU.n?1:2}
-function duelClick(e){
-  const b=e.target.closest('[data-d]');
-  if(!b){if(e.target===DU.el&&DU.st==='setup')duelClose();return}
-  const d=b.dataset.d;
-  if(d==='start'){DU.sh=[[],[]];DU.st='play'}
-  else if(d==='ok'||d==='ko'){const t=duelTurn();if(t<2){DU.sh[t].push({m:d==='ok'?1:0,ty:DU.ty,z:DU.z||(DU.ty==='ft'?'ft':null)});try{beep(d)}catch(x){}}if(duelTurn()===2)DU.st='end'}
-  else if(d==='undo'){const t=Math.min(duelTurn(),1),a=DU.sh[duelTurn()===2?1:t];if(a.length)a.pop();else if(t===1&&DU.sh[0].length)DU.sh[0].pop();DU.st='play'}
-  else if(d==='rematch'){DU.sh=[[],[]];DU.st='setup'}
-  else if(d==='close'){duelClose();return}
-  else if(d==='save'){duelSave();return}
-  duelRender();
-}
-function duelSave(){
-  const t0=Date.now();
-  [0,1].forEach(i=>{
-    const pid=i?DU.b:DU.a,opp=plName(i?DU.a:DU.b);
-    const s={id:uid(),kind:'training',date:todayISO(),createdAt:t0,opp:'',place:'',ex:'Duel',durMin:null,note:'Duel contre '+opp,defType:null,status:'done',elapsed:0,segStart:null,lastTick:t0,shots:DU.sh[i].map((h,k)=>({t:t0+k,m:h.m,ty:h.ty,z:h.z,s:null,e:0}))};
-    if(pid===db.pid)db.sessions.push(s);else(db.others[pid]=db.others[pid]||[]).push(s);
-  });
-  save();duelClose();toast('Duel enregistré dans les deux historiques');refresh();
-}
-function duelRender(){
-  const nm=[plName(DU.a),plName(DU.b)],opt=(v,t,c)=>`<option value="${v}"${c?' selected':''}>${t}</option>`,pl=c=>db.players.map(p=>opt(p.id,esc(p.name),p.id===c)).join('');
-  const sc=nm.map((n,i)=>{const a=DU.sh[i];return `<div style="flex:1;text-align:center"><div class="small mut">${esc(n)}</div><b style="font-size:28px">${duPts(a)}</b><div class="small mut">${a.filter(h=>h.m).length}/${a.length} tirs</div></div>`}).join('<div style="align-self:center;font-weight:800">⚔</div>');
-  let h='';
-  if(DU.st==='setup'){
-    h=`<b>⚔ Duel</b><label class="fld"><span>Joueur 1</span><select data-k="a">${pl(DU.a)}</select></label><label class="fld"><span>Joueur 2</span><select data-k="b">${pl(DU.b)}</select></label>
-    <label class="fld"><span>Tirs par joueur</span><select data-k="n">${[5,10,15,20].map(v=>opt(v,v,DU.n===v)).join('')}</select></label>
-    <label class="fld"><span>Zone</span><select data-k="z">${opt('','Libre (toutes zones)',!DU.z)}${Object.keys(TZ).filter(z=>ZONES[z]).map(z=>opt(z,esc(ZONES[z]),DU.z===z)).join('')}</select></label>
-    <label class="fld"><span>Type de tir</span><select data-k="ty"${DU.z?' disabled':''}>${['2','3','ft'].map(v=>opt(v,TYPES[v]||v,DU.ty===v)).join('')}</select></label>
-    <div class="nxc-r" style="margin-top:12px"><button class="btn xl" data-d="close">Annuler</button><button class="btn xl pri" data-d="start">C’est parti</button></div>`;
-  }else if(DU.st==='play'){
-    const t=duelTurn(),k=DU.sh[t].length+1;
-    h=`<div style="display:flex;gap:8px;margin-bottom:10px">${sc}</div><div class="big">Tour de ${esc(nm[t])}</div><div class="small mut" style="text-align:center;margin-bottom:10px">Tir ${k}/${DU.n} · ${esc(DU.z?ZONES[DU.z]:'Libre')} · ${esc(TYPES[DU.ty]||'')}</div>
-    <div class="nxc-r"><button class="btn xl pri" data-d="ok">✓ Réussi</button><button class="btn xl" data-d="ko">✕ Raté</button></div><button class="btn block" data-d="undo" style="margin-top:8px">↶ Annuler le dernier tir</button><button class="btn block" data-d="close" style="margin-top:4px">Abandonner</button>`;
-  }else{
-    const p0=duPts(DU.sh[0]),p1=duPts(DU.sh[1]),w=p0===p1?'Égalité !':'🏆 '+nm[p0>p1?0:1]+' gagne !';
-    h=`<div class="big">${esc(w)}</div><div style="display:flex;gap:8px;margin-bottom:12px">${sc}</div><button class="btn pri block xl" data-d="save">Enregistrer dans les historiques</button><button class="btn block" data-d="rematch" style="margin-top:8px">↻ Revanche</button><button class="btn block" data-d="close" style="margin-top:4px">Fermer sans enregistrer</button>`;
-  }
-  DU.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
-}
-let _lastTab=null;const _rf=refresh;
-refresh=function(){const t=ui.tab;_rf.apply(this,arguments);if(t!==_lastTab){_lastTab=t;const m=$('#main');if(m){m.classList.remove('tin');[...m.children].slice(0,4).forEach((c,k)=>c.style.setProperty('--i',k));requestAnimationFrame(()=>{m.classList.add('tin');setTimeout(()=>m.classList.remove('tin'),700)});
-    if(!db.settings.liteChecked){db.settings.liteChecked=1;let last=performance.now(),slow=0,f=0;
-      const tk=n=>{const d=n-last;last=n;if(++f>2&&d>45)slow++;if(f<30)requestAnimationFrame(tk);else if(slow>=4){db.settings.lite=true;save();document.documentElement.classList.add('lite');toast('Animations réduites automatiquement pour plus de fluidité (réglable dans les réglages)')}};requestAnimationFrame(tk)}}}
-  document.documentElement.classList.toggle('lite',!!db.settings.lite);
-  const a=active(),n=a?a.shots.length:-1,l=$('#live');
-  if(l&&n>_lastN&&_lastN>=0){l.classList.remove('pop');void l.offsetWidth;l.classList.add('pop');setTimeout(()=>l.classList.remove('pop'),600)}
-  _lastN=n};
-let _lastN=-1;
-
-const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+bkCard()+rcPrompt()+tnDue()+dayPlan()+_vhome()};
-const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+(db.settings.simple?'':progCard())};
-const _vobj=viewObj;viewObj=function(){return wkCard()+_vobj()+ivCard()+plManage()+libCard()+trashCard()+storageCard()};
+const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+tnDue()+_vhome()};
+const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+progCard()};
+const _vobj=viewObj;viewObj=function(){return _vobj()+plManage()+libCard()+trashCard()};
 const TITLES={match:'Matchs',accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
 function render(){
   const s=active(),live=ui.tab==='saisie'&&!!s;
@@ -3608,18 +3445,15 @@ const A={
   },
   'sc-open'(){openSheet({k:'sched'})},
   lib(el){const l=LIB[+el.dataset.i];if(!l)return;(db.plans=db.plans||[]).push({id:uid(),name:l.n,ex:JSON.parse(JSON.stringify(l.ex))});save();toast('Programme ajouté : '+l.n);refresh()},
-  tntest(){tnOpen()},ivopen(){ivOpen()},
+  tntest(){tnOpen()},tnedit(){tnOpen();if(TN){TN.st='edit';TN.ed=JSON.parse(JSON.stringify(tnSpec()));tnRender()}},
   trestore(el){const x=(db.trash||[]).find(t=>t.id===el.dataset.id);if(!x)return;
     if(x.k==='s'){const ok=db.players.some(p=>p.id===x.pid),arr=(!ok||x.pid===db.pid)?db.sessions:(db.others[x.pid]=db.others[x.pid]||[]);if(!arr.some(a=>a.id===x.o.id))arr.push(x.o)}
     else{if(!db.players.some(p=>p.id===x.o.pid))x.o.pid=db.pid;db.matches=(db.matches||[]).filter(m=>m.id!==x.o.id);db.matches.push(x.o)}
     db.trash=db.trash.filter(t=>t!==x);save();refresh();toast('Élément restauré')},
-  dayplan(el){const l=LIB[+el.dataset.i];if(!l||active())return;let pl=(db.plans||[]).find(q=>q.name===l.n);
-    if(!pl){pl={id:uid(),name:l.n,ex:JSON.parse(JSON.stringify(l.ex))};(db.plans=db.plans||[]).push(pl)}
-    ui.form.kind='training';ui.form.plan=pl.id;startSession();ui.tab='saisie';refresh()},
   mmnew(){mmOpen()},mmedit(el){mmOpen(el.dataset.id)},
   rcp(el){(ui.rc=ui.rc||{p:'week',o:0}).p=el.dataset.v;ui.rc.o=0;refresh()},rco(el){ui.rc=ui.rc||{p:'week',o:0};ui.rc.o=Math.min(0,ui.rc.o+(+el.dataset.v));refresh()},
   rcopen(el){ui.rc={p:el.dataset.p,o:+el.dataset.o};ui.tab='stats';refresh()},
-  plsw(el){plSwitch(el.dataset.id)},plnew(){plAdd()},plren(){plRename()},pldel(){plDelete()},duel(){duelOpen()},
+  plsw(el){plSwitch(el.dataset.id)},plnew(){plAdd()},plren(){plRename()},pldel(){plDelete()},
   'sc-evadd'(){const d=$('#evd').value,a=$('#evs').value,b=$('#eve').value,t=($('#evt').value||'').trim().slice(0,40);
     if(!d||!a||!b||hm(b)<=hm(a)){toast('Vérifiez la date et les horaires');return}
     SC.ev.push({id:scId(),date:d,s:a,e:b,t:t||'Événement'});scSave();renderSheets();refresh()},
@@ -3711,7 +3545,7 @@ const A={
   addshot(el){const s=sessById(el.dataset.id);if(!s)return;const ty=s.defType||null;s.shots.push({t:Date.now(),m:+el.dataset.m,ty,z:ty==='ft'?'ft':null,s:null});save();buzz(20);refresh()},
   skind(el){const s=sessById(el.dataset.id);if(!s)return;s.kind=el.dataset.v;save();refresh()},
   reopen(el){const s=sessById(el.dataset.id);if(!s||active())return;s.status='active';s.segStart=Date.now();s.lastTick=Date.now();db.activeId=s.id;save();ui.sheets=[];ui.tab='saisie';refresh()},
-  delsess(el){const s=sessById(el.dataset.id);if(!s)return;if(!confirm('Supprimer cette session et ses '+s.shots.length+' tirs ? Elle restera 30 jours dans la corbeille.'))return;trashAdd('s',s);
+  delsess(el){const s=sessById(el.dataset.id);if(!s)return;if(!confirm('Supprimer cette session et ses '+s.shots.length+' tirs ? Elle restera 7 jours dans la corbeille.'))return;trashAdd('s',s);
     db.sessions=db.sessions.filter(x=>x!==s);if(db.activeId===s.id){db.activeId=null;release()}save();ui.sheets=ui.sheets.filter(o=>!(o.k==='sess'&&o.id===s.id));refresh();toast('Session supprimée')},
   stf(el){ui.st[el.dataset.k]=el.dataset.v;refresh()},
   range(el){ui.st.range=el.dataset.v;refresh()},
