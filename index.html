@@ -1529,7 +1529,7 @@ function vkStat(){
 function vkMsg(m){VK.msg=m;vkUiRefresh()}
 function micOptions(){
   const cur=db.settings.micId||'auto',o=(v,t)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(t)}</option>`;
-  return o('auto','Automatique (écouteurs si branchés)')+o('default','Micro du système')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
+  return o('auto','Automatique (écouteurs si branchés)')+o('call','Écouteurs : micro des écouteurs (mode appel)')+o('default','Micro du téléphone (voix de l’appli claire)')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
 }
 function vkUiRefresh(){
   const sel=$('#micsel');if(sel&&document.activeElement!==sel)sel.innerHTML=micOptions();
@@ -1543,15 +1543,24 @@ async function vkListDevs(){
 }
 const vkHeadset=()=>VK.devs.find(d=>d.label&&!RX_BAD_MIC.test(d.label)&&RX_HEAD_MIC.test(d.label));
 async function vkOpenMic(){
-  const md=navigator.mediaDevices,base={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1};
-  const open=id=>md.getUserMedia({video:false,audio:id?Object.assign({deviceId:{exact:id}},base):base});
-  const want=db.settings.micId||'auto';let st=null;
-  if(want!=='auto'&&want!=='default'){try{st=await open(want)}catch(e){st=null}}
-  if(want==='auto'){await vkListDevs();const hs0=vkHeadset();if(hs0){try{st=await open(hs0.deviceId)}catch(e){st=null}}}
-  if(!st)st=await open(null);
+  const md=navigator.mediaDevices;
+  /* « raw » : micro brut (voix de l'appli claire). « call » : mode appel, le seul qui bascule sur le micro des écouteurs Bluetooth sous Android. */
+  const raw={echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1},call={echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1};
+  const open=(id,b)=>md.getUserMedia({video:false,audio:id?Object.assign({deviceId:{exact:id}},b):b});
+  const want=db.settings.micId||'auto';
+  const hsOut=async()=>{try{return (await md.enumerateDevices()).some(d=>d.kind==='audiooutput'&&d.label&&!RX_BAD_MIC.test(d.label)&&RX_HEAD_MIC.test(d.label))}catch(e){return false}};
+  let st=null,mode=want==='call'?call:raw;
+  if(want!=='auto'&&want!=='default'&&want!=='call'){try{st=await open(want,raw)}catch(e){st=null}}
+  if(!st){
+    if(want==='auto'){await vkListDevs();const h0=vkHeadset();if(h0||await hsOut())mode=call;if(h0){try{st=await open(h0.deviceId,mode)}catch(e){st=null}}}
+    if(!st)st=await open(null,mode);
+  }
   await vkListDevs();
-  /* Les noms des micros ne sont connus qu'après la première autorisation : on rouvre alors sur les écouteurs. */
-  if(want==='auto'){const hs=vkHeadset(),cur=st.getAudioTracks()[0].getSettings().deviceId;if(hs&&hs.deviceId!==cur){try{const s2=await open(hs.deviceId);st.getTracks().forEach(t=>t.stop());st=s2}catch(e){}}}
+  if(want==='auto'&&mode===raw){
+    /* les noms des appareils ne sont connus qu'après la première autorisation : on rouvre alors sur les écouteurs */
+    const h=vkHeadset();
+    if(h||await hsOut()){try{const s2=await open(h?h.deviceId:null,call);st.getTracks().forEach(t=>t.stop());st=s2}catch(e){}}
+  }
   return st;
 }
 /* Téléchargement une seule fois, puis conservé dans le cache de l'appli (fonctionne ensuite hors ligne). */
