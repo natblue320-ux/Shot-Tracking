@@ -536,7 +536,7 @@ const RX_NO=/^(no+n*|na+n+|nom)$/;
 const RX_NX=/^(suivant|suivants|suivante|prochain)$/;
 const RX_UN=/^(annule|annuler|annulee|corrige|corriger|erreur)$/;
 const tokensOf=t=>normTxt(t).split(/\s+/).filter(Boolean).flatMap(w=>{const m=w.match(/^(oui|non|nan)\1+$/);return m?Array(w.length/m[1].length).fill(m[1]):[w]});
-const cmdOf=w=>RX_YES.test(w)?'ok':RX_NO.test(w)?'ko':null;
+const cmdOf=w=>RX_YES.test(w)?'ok':RX_NO.test(w)?'ko':RX_UN.test(w)?'un':null;
 function voiceCmds(text){return tokensOf(text).map(cmdOf).filter(Boolean)}
 const voiceWanted=()=>!!((SR||vkOn())&&db.settings.voice&&active()&&!speaking&&!(ui.vtest&&ui.vtest.on));
 function unlockAudio(){
@@ -562,13 +562,13 @@ function vstat(){
   if(!db.settings.voice)return ui.voiceErr||'Désactivée';
   const s=active();if(s&&s.status==='paused')return 'En pause';
   if(vkOn())return vkStat();
-  return (VK.deadMsg?VK.deadMsg+' — ':'')+(ui.listening?'● À l’écoute (micro du téléphone)':'Démarrage du micro…');
+  return (VK.deadMsg?VK.deadMsg+' — ':'')+(ui.listening?'● À l’écoute ('+(ui.micLabel?ui.micLabel:'micro du navigateur')+')':'Démarrage du micro…');
 }
 function refreshVoiceStatus(){const el=$('#vstat');if(el)el.textContent=vstat()}
 function voiceApply(c){
   if(ui.vtest&&ui.vtest.on){const k=ui.vtest.cnt;k[c]=(k[c]||0)+1;vtLog('   → compté par l\u2019appli : '+c);vtCount();return}
   const s=active();if(!s||s.status!=='active')return;
-  if(nxAsk)return;
+  if(nxAsk){if(Date.now()-nxAsk.t0<1200)return;if(c==='ok'){closeNext();nextEx('ok')}else if(c==='ko'||c==='un')closeNext();return}
   if(c==='un'){if(lastIdx(s)<0)return;undoShot()}else addShot(c==='ok');
   beep(c);
 }
@@ -608,9 +608,21 @@ function onVoice(e){
   const h=$('#heard');if(h)h.innerHTML=vlogHTML();
 }
 function stopVoice(){if(rec){try{rec.onend=null;rec.onerror=null;rec.abort()}catch(e){}rec=null}ui.listening=false}
-function voiceFatal(msg){ui.voiceErr=msg;db.settings.voice=false;save();stopVoice();refresh();toast('🎤 '+msg)}
-function startVoice(){
-  if(!SR||rec)return;
+function voiceFatal(msg){ui.voiceErr=msg;db.settings.voice=false;save();stopVoice();releaseMic();refresh();toast('🎤 '+msg)}
+const CH_VER=+((navigator.userAgent.match(/Chrome\/(\d+)/)||[])[1]||0);
+function releaseMic(){if(ui.micStream){try{ui.micStream.getTracks().forEach(t=>t.stop())}catch(e){}ui.micStream=null;ui.micLabel=''}}
+async function startVoice(){
+  if(!SR||rec||ui.srBusy)return;
+  ui.srBusy=true;let tr=null;
+  /* Chrome 139+ : la reconnaissance accepte un micro précis ; on lui donne celui des écouteurs (mode appel). */
+  if(CH_VER>=139&&!ui.noTrack&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    try{
+      if(!ui.micStream||!ui.micStream.getAudioTracks().some(t=>t.readyState==='live'))ui.micStream=await vkOpenMic();
+      tr=ui.micStream.getAudioTracks()[0];ui.micLabel=(tr&&tr.label)||'';
+    }catch(e){ui.micStream=null;tr=null}
+  }
+  ui.srBusy=false;
+  if(rec||!voiceWanted())return;
   const r=new SR();r.lang='fr-FR';r.continuous=db.settings.vcont!==false;r.interimResults=db.settings.vint!==false;r.maxAlternatives=1;
   r._d={};r._l={};r._got=false;r._t0=Date.now();
   r.onresult=e=>{r._got=true;onVoice(e)};
@@ -618,7 +630,7 @@ function startVoice(){
   r.onerror=e=>{const k=e.error;
     if(k==='not-allowed'||k==='service-not-allowed')voiceFatal('Micro refusé : autorisez-le dans les réglages du navigateur.');
     else if(k==='network')voiceFatal('Reconnaissance vocale indisponible : une connexion Internet est nécessaire.');
-    else if(k==='audio-capture')voiceFatal('Aucun micro détecté.');
+    else if(k==='audio-capture'){if(tr&&!ui.noTrack){ui.noTrack=true;releaseMic();vlogSys('micro des écouteurs refusé : micro du navigateur utilisé')}else voiceFatal('Aucun micro détecté.')}
     else if(k!=='no-speech'&&k!=='aborted')vlogSys('erreur micro : '+k)};
   r.onend=()=>{ui.listening=false;if(rec===r)rec=null;
     const dur=Date.now()-r._t0;
@@ -627,7 +639,7 @@ function startVoice(){
     vlogSys('micro relancé (écoute de '+(dur/1000).toFixed(1)+' s)');
     refreshVoiceStatus();
     if(voiceWanted())startVoice()};
-  try{rec=r;r.start()}catch(e){rec=null;setTimeout(syncVoice,300)}
+  try{rec=r;try{if(tr)r.start(tr);else r.start()}catch(e){r.start()}}catch(e){rec=null;setTimeout(syncVoice,300)}
 }
 function syncVoice(){
   if(vkOn()){
@@ -638,7 +650,7 @@ function syncVoice(){
     return;
   }
   if(VK.on||VK.starting)vkStop();
-  if(voiceWanted()){if(!rec)startVoice()}else if(rec)stopVoice();
+  if(voiceWanted()){if(!rec)startVoice()}else{if(rec)stopVoice();releaseMic()}
 }
 
 /* ========== Reconnaissance locale (Vosk) : permet de choisir le micro (écouteurs) ==========
@@ -692,10 +704,10 @@ async function vkOpenMic(){
     if(!st)st=await open(null,mode);
   }
   await vkListDevs();
-  if(want==='auto'&&mode===raw){
+  if(want==='auto'){
     /* les noms des appareils ne sont connus qu'après la première autorisation : on rouvre alors sur les écouteurs */
-    const h=vkHeadset();
-    if(h||await hsOut()){try{const s2=await open(h?h.deviceId:null,call);st.getTracks().forEach(t=>t.stop());st=s2}catch(e){}}
+    const h=vkHeadset(),cur=st.getAudioTracks()[0].getSettings().deviceId;
+    if(h&&h.deviceId!==cur){try{const s2=await open(h.deviceId,call);st.getTracks().forEach(t=>t.stop());st=s2}catch(e){}}
   }
   return st;
 }
@@ -853,12 +865,12 @@ function voiceCard(){
   if(!SR&&!vkOn())return `<div class="card"><b>🎤 Commande vocale</b><p class="mut small" style="margin:6px 0 0">Non disponible sur ce navigateur (essayez Chrome sur Android ou Safari sur iPhone).</p></div>`;
   const on=db.settings.voice;
   return `<div class="card"><label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut" id="vstat">${esc(vstat())}</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${on?'checked':''}><i></i></span></label>
-  ${on?`<p class="mut small" style="margin:6px 0 0">Dites <b>« oui »</b> (réussi) ou <b>« non »</b> (raté). </p>${vkOn()?`<label class="fld"><span>Micro</span><select id="micsel" data-c="mic">${micOptions()}</select></label>`:''}<div id="heard" class="vlog">${vlogHTML()}</div>`:''}</div>`;
+  ${on?`<p class="mut small" style="margin:6px 0 0">Dites <b>« oui »</b> (réussi), <b>« non »</b> (raté) ou <b>« annule »</b>. </p>${vkOn()?`<label class="fld"><span>Micro</span><select id="micsel" data-c="mic">${micOptions()}</select></label>`:''}<div id="heard" class="vlog">${vlogHTML()}</div>`:''}</div>`;
 }
 
 /* ========== Test du micro (diagnostic) ========== */
 ui.vtest=null;
-const vtCountHTML=()=>{const c=ui.vtest.cnt;return 'Compté par l’appli : oui ×'+(c.ok||0)+' · non ×'+(c.ko||0)};
+const vtCountHTML=()=>{const c=ui.vtest.cnt;return 'Compté par l’appli : oui ×'+(c.ok||0)+' · non ×'+(c.ko||0)+' · annule ×'+(c.un||0)};
 function vtLog(msg){const v=ui.vtest;if(!v)return;v.log.push('+'+((Date.now()-v.t0)/1000).toFixed(2)+'  '+msg);if(v.log.length>400)v.log.shift();const ta=$('#vtlog');if(ta){ta.value=v.log.join('\n');ta.scrollTop=ta.scrollHeight}}
 function vtCount(){const el=$('#vtcnt');if(el&&ui.vtest)el.textContent=vtCountHTML()}
 function vtStop(){
@@ -931,25 +943,26 @@ function notifyReached(s){
   const e=curEx(s),last=s.plan.idx>=s.plan.ex.length-1;
   buzz([70,60,70,60,170]);beep('reach');
   toast('✓ Objectif atteint ('+e.target+'/'+e.target+') – touchez Suivant');
-  speak(last?'Dernier exercice terminé.':'Objectif atteint.');
+  askNext(true,last?'Dernier exercice terminé.':'Objectif atteint.');
 }
 /* Confirmation avant de passer à la suite : pendant qu'elle est affichée, la voix est ignorée
    (un bruit ou un mot mal compris ne peut donc rien valider). */
 let nxAsk=null;
 function closeNext(){if(!nxAsk)return;clearTimeout(nxAsk.t);nxAsk.el.remove();nxAsk=null}
-function askNext(fromVoice){
+function askNext(fromVoice,pre){
   const s=active();if(!s||!s.plan||s.status!=='active'||nxAsk)return;
   const last=s.plan.idx>=s.plan.ex.length-1,reached=exReached(s);
   if(fromVoice&&last&&!reached)return;
-  const q=last?(reached?'Terminer le programme ?':'Terminer sans avoir atteint l’objectif ?'):'Passer à l’exercice suivant ?';
+  const q=last?(reached?'Terminer le programme ?':'Terminer sans atteindre l’objectif ?'):'Passer à la suite ?';
   const el=document.createElement('div');el.className='nxc';
-  el.innerHTML='<div class="nxc-b" role="alertdialog" aria-modal="true"><b>'+q+'</b><div class="nxc-r"><button class="btn xl" data-n="0">Non</button><button class="btn xl pri" data-n="1">Oui</button></div></div>';
+  el.innerHTML='<div class="nxc-b" role="alertdialog" aria-modal="true"><b>'+q+'</b><small class="nxc-h">Dites « oui » ou « non »</small><div class="nxc-r"><button class="btn xl" data-n="0">Non</button><button class="btn xl pri" data-n="1">Oui</button></div></div>';
   el.addEventListener('click',e=>{
     const b=e.target.closest('[data-n]');
     if(b){const go=b.dataset.n==='1';closeNext();if(go)nextEx('ok')}
     else if(e.target===el)closeNext()});
   document.body.appendChild(el);
-  nxAsk={el,t:setTimeout(closeNext,15000)};
+  nxAsk={el,t:setTimeout(closeNext,20000),t0:Date.now()};
+  try{speak((pre?pre+' ':'')+q)}catch(e){}
   if(!fromVoice)syncVoice();
 }
 function nextEx(fromVoice){
@@ -977,7 +990,7 @@ function planBar(s){
     +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')+(e.rest>0?row('Pause après',e.rest+' min'):'')
     +row('Objectif',e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée':''));
   const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
-  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${val}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><label class="row small" style="margin:4px 0"><span>🔁 D’affilée (sans rater)</span><span class="sw"><input type="checkbox" data-c="exrow" ${e.row?'checked':''}><i></i></span></label><div class="small mut" style="margin:6px 0">💡 ${esc(exTip(e))}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · touchez Suivant</div>':''}</div>`;
+  return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${val}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><label class="row small" style="margin:4px 0"><span>🔁 D’affilée (sans rater)</span><span class="sw"><input type="checkbox" data-c="exrow" ${e.row?'checked':''}><i></i></span></label><div class="small mut" style="margin:6px 0">💡 ${esc(exTip(e))}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · répondez oui ou non</div>':''}</div>`;
 }
 
 /* ========== Logique de saisie ========== */
@@ -1136,7 +1149,7 @@ function startView(){
       <label class="fld"><span>Type de tir de l'exercice (optionnel)</span><select data-c="form" data-k="defType"><option value="">Non précisé</option>${types}</select></label>`}`}
     <label class="fld"><span>Note (optionnel)</span><textarea data-c="form" data-k="note" rows="2">${esc(f.note)}</textarea></label>
     <label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${db.settings.detailed?'checked':''}><i></i></span></label>
-    ${SR?`<label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut">Dites « oui » (réussi) ou « non » (raté)</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${db.settings.voice?'checked':''}><i></i></span></label>`:''}
+    ${SR?`<label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut">Dites « oui », « non » ou « annule »</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${db.settings.voice?'checked':''}><i></i></span></label>`:''}
     <button class="btn pri block xl" data-a="start">▶ Commencer la session</button>
   </div>
   ${all.length?`<div class="card mut" style="text-align:center">Au total : <b style="color:var(--text)">${m}/${all.length}</b> – ${fmtPct(m,all.length)} · ${db.sessions.length} session${db.sessions.length>1?'s':''}</div>`:''}`;
@@ -1404,7 +1417,7 @@ function sheetHTML(o){
   if(o.k==='settings'){
     const nS=db.sessions.length,nT=db.sessions.reduce((a,s)=>a+s.shots.length,0);
     return `<div class="ph"><h2>Réglages</h2>${closeBtn()}</div>
-    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « oui » (réussi) ou « non » (raté)'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
+    <div class="card">${sw('detailed','Mode détaillé','Type, zone et situation de chaque tir')}${sw('layup','Type « Layup »','Ajoute ce type de tir')}${sw('mid','Type « Mi-distance »','Ajoute ce type de tir')}${SR?sw('voice','Commande vocale','Dites « oui », « non » ou « annule »'):''}${sw('beep','Bip de confirmation (voix)','Peut gêner le micro avec un casque Bluetooth')}${sw('bsoft','Bip plus doux','Désactivé = bip fort (par défaut)')}${sw('vib','📳 Vibration','Une courte vibration à chaque tir validé')}${'speechSynthesis' in window?sw('speak','Annonces vocales','Lit à voix haute l’exercice et l’objectif atteint'):''}</div>
     ${SR?`<div class="card"><h3>Commande vocale</h3><p class="mut small" style="margin:0">Si des mots ne sont pas pris en compte, faites ce test et envoyez-moi le journal.</p><button class="btn block" data-a="vt-open">🧪 Tester le micro</button></div>`:''}<div class="card"><h3>Mes données</h3><p class="mut small" style="margin:0">Stockées uniquement sur ce téléphone, sans compte : ${nS} session${nS>1?'s':''}, ${nT} tir${nT>1?'s':''}.</p>
       <button class="btn block" data-a="bkexport">💾 Sauvegarde complète (tout)</button><button class="btn block" data-a="bkrestore">♻ Restaurer une sauvegarde</button><button class="btn block" data-a="export">⬆ Exporter en CSV</button><button class="btn block" data-a="import">⬇ Importer un CSV</button>
       <button class="btn block danger" data-a="wipe">Tout effacer</button></div>
