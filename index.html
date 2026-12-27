@@ -1482,7 +1482,7 @@ function vkStat(){
 function vkMsg(m){VK.msg=m;vkUiRefresh()}
 function micOptions(){
   const cur=db.settings.micId||'auto',o=(v,t)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(t)}</option>`;
-  return o('auto','Automatique (écouteurs si branchés)')+o('call','Écouteurs : micro des écouteurs (mode appel)')+o('default','Micro du téléphone (voix de l’appli claire)')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
+  return o('auto','Automatique : micro des écouteurs (mode appel)')+o('call','Écouteurs : micro des écouteurs (mode appel)')+o('default','Micro du téléphone (voix de l’appli claire)')+VK.devs.map(d=>o(d.deviceId,d.label||'Micro')).join('');
 }
 function vkUiRefresh(){
   const sel=$('#micsel');if(sel&&document.activeElement!==sel)sel.innerHTML=micOptions();
@@ -1502,8 +1502,8 @@ async function vkOpenMic(){
   const open=(id,b)=>md.getUserMedia({video:false,audio:id?Object.assign({deviceId:{exact:id}},b):b});
   const want=db.settings.micId||'auto';
   const hsOut=async()=>{try{return (await md.enumerateDevices()).some(d=>d.kind==='audiooutput'&&d.label&&!RX_BAD_MIC.test(d.label)&&RX_HEAD_MIC.test(d.label))}catch(e){return false}};
-  let st=null,mode=want==='call'?call:raw;
-  if(want!=='auto'&&want!=='default'&&want!=='call'){try{st=await open(want,raw)}catch(e){st=null}}
+  let st=null,mode=want==='default'?raw:call;
+  if(want!=='auto'&&want!=='default'&&want!=='call'){try{st=await open(want,call)}catch(e){st=null}}
   if(!st){
     if(want==='auto'){await vkListDevs();const h0=vkHeadset();if(h0||await hsOut())mode=call;if(h0){try{st=await open(h0.deviceId,mode)}catch(e){st=null}}}
     if(!st)st=await open(null,mode);
@@ -1530,14 +1530,21 @@ function vkLoadModel(){
     if(!window.Vosk){
       const el=document.getElementById('vosk-src');
       if(!el||!el.textContent.length)throw new Error('moteur vocal absent de la page');
-      await vkScript(URL.createObjectURL(new Blob([el.textContent],{type:'text/javascript'})));
+      const su=URL.createObjectURL(new Blob([el.textContent],{type:'text/javascript'}));
+      try{await vkScript(su)}finally{URL.revokeObjectURL(su)}
       if(!window.Vosk)throw new Error('moteur vocal non initialisé');
+      el.textContent='';el.remove(); /* libère ~12 Mo de mémoire : le moteur est déjà chargé */
     }
+    /* Téléphone à très peu de mémoire : on n'essaie même pas (le navigateur planterait). */
+    if(navigator.deviceMemory&&navigator.deviceMemory<=2)throw new Error('mémoire insuffisante pour le moteur local');
+    /* On laisse la synthèse vocale finir de parler avant le gros chargement, pour ne pas cumuler les pics de mémoire. */
+    for(let k=0;k<25&&window.speechSynthesis&&speechSynthesis.speaking;k++)await new Promise(r=>setTimeout(r,200));
     vkMsg('Téléchargement du modèle vocal (46 Mo, une seule fois)…');
     let blob;try{blob=await (await vkCached(VK_REMOTE_MODEL)).blob()}catch(e){throw new Error('modèle introuvable ('+(e&&e.message||e)+')')}
     vkMsg('Chargement du modèle vocal…');
-    const url=URL.createObjectURL(blob);
-    const m=await Promise.race([Vosk.createModel(url,-1),new Promise((_,ko)=>setTimeout(()=>ko(new Error('chargement du modèle trop long')),180000))]);
+    const url=URL.createObjectURL(blob);let m;
+    try{m=await Promise.race([Vosk.createModel(url,-1),new Promise((_,ko)=>setTimeout(()=>ko(new Error('chargement du modèle trop long')),180000))])}
+    finally{URL.revokeObjectURL(url);blob=null} /* libère les 46 Mo gardés en mémoire par la page */
     VK.model=m;return m;
   })();
   VK.loading.catch(()=>{VK.loading=null});
@@ -1734,12 +1741,7 @@ function speak(text){
 const exTip=e=>{const z=e.zone||'';return z==='ft'?'Respire et garde la même routine à chaque lancer.':/^(corner|wing|axis)/.test(z)?'Jambes fléchies, coude sous le ballon, geste final complet.':z==='paint'?'Finis fort et protège le ballon.':z?'Pieds orientés vers le panier, équilibre avant de tirer.':'Garde le même geste à chaque tir.'};
 function exSpeech(s){
   const e=curEx(s);if(!e)return '';
-  const P=x=>x.replace(/\bpts\b/g,'points'),ty=e.ty||(e.zone?defTypeForZone(e.zone):'');
-  return 'Exercice '+(s.plan.idx+1)+' sur '+s.plan.ex.length+'. '+(e.name?P(e.name)+'. ':'')
-    +'Zone : '+(e.zone?P(ZONES[e.zone]):'toutes les zones')+'. '
-    +(ty&&TYPES[ty]?'Tir : '+P(TYPES[ty])+'. ':'')
-    +(e.sit&&SITS[e.sit]?'Situation : '+SITS[e.sit].toLowerCase()+'. ':'')
-    +'Objectif : '+e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée. ':'. ')+'Conseil : '+exTip(e);
+  return (e.zone?ZONES[e.zone].replace(/\bpts\b/g,'points'):'Tir libre')+'. '+e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée':'')+'.';
 }
 function announceEx(s){const t=exSpeech(s);if(t)speak(t)}
 function notifyReached(s){
@@ -1774,7 +1776,7 @@ function nextEx(fromVoice){
     if(!reached&&fromVoice!=='ok'){if(fromVoice)return;if(!confirm('Terminer le programme sans avoir atteint l’objectif ?'))return}
     finishPlan();return;
   }
-  p.idx++;s.lastTick=Date.now();save();buzz(30);beep('next');refresh();announceEx(s);
+  const rest=+p.ex[p.idx].rest||0;p.idx++;s.lastTick=Date.now();save();buzz(30);beep('next');refresh();announceEx(s);if(rest>0)breakOpen(rest);
 }
 function finishPlan(){
   const s=active();if(!s)return;
@@ -1789,7 +1791,7 @@ function planBar(s){
   const row=(k,v)=>`<div class="pl-r"><span>${k}</span><b>${esc(v)}</b></div>`;
   const rows=row('Zone',e.zone?ZONES[e.zone]:'Libre (toutes zones)')
     +(ty&&TYPES[ty]?row('Tir',TYPES[ty]):'')
-    +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')
+    +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')+(e.rest>0?row('Pause après',e.rest+' min'):'')
     +row('Objectif',e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée':''));
   const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
   return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${val}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><label class="row small" style="margin:4px 0"><span>🔁 D’affilée (sans rater)</span><span class="sw"><input type="checkbox" data-c="exrow" ${e.row?'checked':''}><i></i></span></label><div class="small mut" style="margin:6px 0">💡 ${esc(exTip(e))}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
@@ -1993,7 +1995,8 @@ function actionsBar(s){
   let top=undoB;
   if(s.plan){const lastEx=s.plan.idx>=s.plan.ex.length-1;top=`<div class="pl-act">${undoB}<button class="undo nxt${exReached(s)?' hit':''}" data-a="next">${lastEx?'Terminer ■':'Suivant →'}</button></div>`}
   return `${top}
-  <div class="shots"><button class="shot ok" data-a="shot" data-m="1">✓ Réussi</button><button class="shot ko" data-a="shot" data-m="0">✕ Raté</button></div>`;
+  <div class="shots"><button class="shot ok" data-a="shot" data-m="1">✓ Réussi</button><button class="shot ko" data-a="shot" data-m="0">✕ Raté</button></div>
+  <button class="undo" style="width:100%;margin:8px 0 0" data-a="breakmenu">☕ Pause chronométrée</button>`;
 }
 
 /* ========== Vue : Historique ========== */
@@ -2249,6 +2252,7 @@ function sheetHTML(o){
       <label class="fld"><span>Type de tir</span><select data-c="pe" data-i="${i}" data-k="ty">${typeOpts(e)}</select></label>
       <label class="fld"><span>Situation de tir (optionnel)</span><select data-c="pe" data-i="${i}" data-k="sit"><option value="">Non précisée</option>${Object.keys(SITS).map(k=>`<option value="${k}"${e.sit===k?' selected':''}>${SITS[k]}</option>`).join('')}</select></label>
       <label class="fld"><span>Nombre de paniers à réussir</span><input type="number" inputmode="numeric" min="1" max="999" data-c="pe" data-i="${i}" data-k="target" value="${esc(e.target)}"></label>
+      <label class="fld"><span>Pause après cet exercice (minutes, 0 = aucune)</span><input type="number" inputmode="numeric" min="0" max="30" data-c="pe" data-i="${i}" data-k="rest" value="${esc(e.rest||0)}"></label>
       <label class="row small" style="margin:4px 0 10px"><span>🔁 D’affilée, sans rater <span class="mut">(ex. 2 d’affilée au lieu de 2 au total)</span></span><span class="sw"><input type="checkbox" data-c="pe" data-i="${i}" data-k="row"${e.row?' checked':''}><i></i></span></label>
       <label class="fld"><span>Nom (optionnel)</span><input type="text" data-c="pe" data-i="${i}" data-k="name" value="${esc(e.name)}" placeholder="Sinon : nom de la zone" autocomplete="off"></label></div>`).join('');
     return `<div class="ph"><h2>${d.id?'Modifier le programme':'Nouveau programme'}</h2>${closeBtn()}</div>
@@ -3178,6 +3182,44 @@ function rcPrompt(){
   if(!p)return '';const D=rcData(p,o);if(!D.sh.length&&!D.ms.length)return '';
   return `<button class="card" data-a="rcopen" data-p="${p}" data-o="${o}" style="display:block;width:100%;text-align:left;color:inherit"><b>📝 Récap ${t} disponible</b><div class="mut small">Touchez pour voir le bilan complet.</div></button>`;
 }
+/* ===== Pause chronométrée : la session s'arrête, un compte à rebours tourne, puis on reprend ===== */
+let BR=null;
+function breakOpen(min){
+  if(BR)return;const s=active();
+  BR={st:min?'run':'pick',pause:!!s&&s.status==='active',el:document.createElement('div')};
+  BR.el.className='nxc duel';BR.el.addEventListener('click',brClick);document.body.appendChild(BR.el);
+  if(min)brStart(min);else brRender();
+}
+function brStart(min){
+  BR.st='run';BR.end=Date.now()+min*60000;BR.last=-1;
+  if(BR.pause&&active()&&active().status==='active')pauseS();
+  try{wake()}catch(e){}
+  BR.tm=setInterval(brTick,400);brRender();
+}
+function brClose(){
+  if(!BR)return;clearInterval(BR.tm);BR.el.remove();const r=BR.pause;BR=null;
+  if(r&&active()&&active().status==='paused')resumeS();
+}
+function brTick(){
+  if(!BR||BR.st!=='run')return;
+  const rem=Math.ceil((BR.end-Date.now())/1000);
+  if(rem<=0){try{beep('reach');speak('Fin de la pause. On reprend.')}catch(e){}brClose();return}
+  if(rem!==BR.last){BR.last=rem;if(rem<=3)try{beep('undo')}catch(e){}brRender()}
+}
+function brClick(e){
+  const b=e.target.closest('[data-b]');if(!b)return;const d=b.dataset.b;
+  if(d==='cancel'||d==='now'){brClose();return}
+  if(d==='more'){BR.end+=60000;brRender();return}
+  if(d==='custom'){const v=parseFloat((prompt('Durée de la pause en minutes ?','5')||'').replace(',','.'));if(v>0&&v<=60)brStart(v);return}
+  brStart(+d);
+}
+function brRender(){
+  let h;
+  if(BR.st==='pick')h=`<b>☕ Pause chronométrée</b><p class="small mut" style="margin:8px 0">La session s’arrête, puis reprend toute seule à la fin, avec un bip et une annonce.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${[1,2,3,5,10].map(m=>`<button class="btn xl" data-b="${m}">${m} min</button>`).join('')}<button class="btn xl" data-b="custom">Autre</button></div><button class="btn block" data-b="cancel" style="margin-top:10px">Annuler</button>`;
+  else{const rem=Math.max(0,Math.ceil((BR.end-Date.now())/1000)),mm=Math.floor(rem/60),ss=String(rem%60).padStart(2,'0');
+    h=`<div class="big">☕ Pause</div><div style="font-size:72px;font-weight:800;text-align:center;line-height:1.1;font-variant-numeric:tabular-nums">${mm}:${ss}</div><p class="small mut" style="text-align:center;margin:6px 0 12px">Reprise automatique à la fin</p><div class="nxc-r"><button class="btn xl" data-b="more">+ 1 min</button><button class="btn xl pri" data-b="now">Reprendre</button></div>`}
+  BR.el.innerHTML='<div class="nxc-b" role="dialog" aria-modal="true">'+h+'</div>';
+}
 /* ===== Test de niveau mensuel : contenu modifiable (spots et nombre de tirs) ===== */
 const TN_DEF=[['ft',5],['mid_l',5],['mid_r',5],['paint',5],['axis',5]];
 const tnSpec=()=>{const sp=(db.tnSpecs||{})[db.pid];return Array.isArray(sp)&&sp.length?sp:TN_DEF};
@@ -3385,7 +3427,7 @@ function importCSV(text){
     if(kind==='programme'){
       try{const p=JSON.parse(get(r,'programme_json'));
         if(p&&p.id&&Array.isArray(p.ex)&&p.ex.length){
-          const q={id:String(p.id),name:String(p.name||'Programme'),ex:p.ex.map(e=>({zone:ZONES[e.zone]?e.zone:'',ty:TYPES[e.ty]?e.ty:'',sit:SITS[e.sit]?e.sit:'',target:Math.max(1,parseInt(e.target,10)||1),row:!!e.row,name:String(e.name||'')}))};
+          const q={id:String(p.id),name:String(p.name||'Programme'),ex:p.ex.map(e=>({zone:ZONES[e.zone]?e.zone:'',ty:TYPES[e.ty]?e.ty:'',sit:SITS[e.sit]?e.sit:'',target:Math.max(1,parseInt(e.target,10)||1),row:!!e.row,rest:Math.max(0,Math.min(30,Math.round(+e.rest||0))),name:String(e.name||'')}))};
           db.plans=db.plans.filter(x=>x.id!==q.id);db.plans.push(q);nProg++}}catch(e){}
       continue;
     }
@@ -3445,7 +3487,7 @@ const A={
   },
   'sc-open'(){openSheet({k:'sched'})},
   lib(el){const l=LIB[+el.dataset.i];if(!l)return;(db.plans=db.plans||[]).push({id:uid(),name:l.n,ex:JSON.parse(JSON.stringify(l.ex))});save();toast('Programme ajouté : '+l.n);refresh()},
-  tntest(){tnOpen()},tnedit(){tnOpen();if(TN){TN.st='edit';TN.ed=JSON.parse(JSON.stringify(tnSpec()));tnRender()}},
+  tntest(){tnOpen()},breakmenu(){breakOpen(0)},tnedit(){tnOpen();if(TN){TN.st='edit';TN.ed=JSON.parse(JSON.stringify(tnSpec()));tnRender()}},
   trestore(el){const x=(db.trash||[]).find(t=>t.id===el.dataset.id);if(!x)return;
     if(x.k==='s'){const ok=db.players.some(p=>p.id===x.pid),arr=(!ok||x.pid===db.pid)?db.sessions:(db.others[x.pid]=db.others[x.pid]||[]);if(!arr.some(a=>a.id===x.o.id))arr.push(x.o)}
     else{if(!db.players.some(p=>p.id===x.o.pid))x.o.pid=db.pid;db.matches=(db.matches||[]).filter(m=>m.id!==x.o.id);db.matches.push(x.o)}
@@ -3517,7 +3559,7 @@ const A={
   'plan-tpl'(){const d=topSheet().d;if(!d.name)d.name='Tour des 3 points';
     d.ex=['corner_l','wing_l','axis','wing_r','corner_r'].map(z=>({zone:z,ty:'3',sit:'',target:10,name:''})).concat([{zone:'ft',ty:'ft',sit:'',target:10,name:''}]);renderSheets()},
   'plan-save'(){const d=topSheet().d;
-    const ex=d.ex.map(e=>({zone:e.zone||'',ty:e.ty||'',sit:SITS[e.sit]?e.sit:'',target:parseInt(e.target,10)||0,row:!!e.row,name:String(e.name||'').trim()})).filter(e=>e.target>0);
+    const ex=d.ex.map(e=>({zone:e.zone||'',ty:e.ty||'',sit:SITS[e.sit]?e.sit:'',target:parseInt(e.target,10)||0,row:!!e.row,rest:Math.max(0,Math.min(30,Math.round(+e.rest||0))),name:String(e.name||'').trim()})).filter(e=>e.target>0);
     if(!ex.length){toast('Ajoutez au moins un exercice avec un nombre de paniers à réussir');return}
     const p={id:d.id||uid(),name:String(d.name||'').trim()||'Programme',ex};
     const i=db.plans.findIndex(x=>x.id===p.id);if(i>=0)db.plans[i]=p;else db.plans.push(p);
@@ -3564,7 +3606,7 @@ const C={
     if(k==='vcont'||k==='vint'){stopVoice();if(ui.vtest&&ui.vtest.on){const v=ui.vtest;if(v.rec){try{v.rec.onend=null;v.rec.abort()}catch(e){}v.rec=null}vtLog('réglage modifié : continu='+(db.settings.vcont!==false)+' provisoires='+(db.settings.vint!==false));vtSession()}}unlockAudio();fixSel();save();refresh()},
   form(el){ui.form[el.dataset.k]=el.value;if(el.dataset.k==='date')ui.form.dt=1;if(el.dataset.k==='plan')refresh()},
   pf(el){const o=topSheet();if(o&&o.d)o.d[el.dataset.k]=el.value},
-  pe(el){const o=topSheet();if(!o||!o.d)return;const e=o.d.ex[+el.dataset.i],k=el.dataset.k;if(!e)return;if(k==='row'){e.row=el.checked;return}
+  pe(el){const o=topSheet();if(!o||!o.d)return;const e=o.d.ex[+el.dataset.i],k=el.dataset.k;if(!e)return;if(k==='row'){e.row=el.checked;return}if(k==='rest'){e.rest=Math.max(0,Math.min(30,Math.round(+el.value||0)));return}
     e[k]=el.value;
     if(k==='zone'){const t=defTypeForZone(el.value);if(t)e.ty=t;renderSheets()}},
   sf(el){const s=sessById(el.dataset.id);if(!s)return;const k=el.dataset.k;let v=el.value;
