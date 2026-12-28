@@ -1,6 +1,6 @@
 /* Service worker : fonctionnement hors ligne.
    Stratégie : on sert le cache tout de suite et on le met à jour en arrière-plan. */
-const V = 'mes-tirs-v66';
+const V = 'mes-tirs-v28';
 const KEEP = 'mes-tirs-lourds-v1'; /* moteur vocal + modèle téléchargés : conservés d'une version à l'autre */
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
@@ -11,7 +11,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== V).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== V && k !== KEEP).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
