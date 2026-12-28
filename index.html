@@ -530,11 +530,11 @@ let rec=null,audioCtx=null,voiceFails=0,voiceStart=0,lastCmd={c:'',t:0},speaking
 ui.vlog=[];
 const normTxt=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z\s]/g,' ');
 const RX_OK=/^(marque|marquee|marquer|marques|marquees)$/;
-const RX_YES=/^(oui+|ouais|ouai|ouaip|ouin|ouis|oue|wi+|ui+|yes|yeah)$/;
+const RX_YES=/^(oui+|ouais|ouai|ouaip|ouin|ouis|oue|wi+|ui+|yes|yeah|ok|okay|dedans|reussi|marque|marquee)$/;
 const RX_KO=/^(rate|ratee|rater|rates|ratees|manque|manquee|manquer)$/;
-const RX_NO=/^(no+n*|na+n+|nom)$/;
+const RX_NO=/^(no+n*|na+n+|nom|nop|nope|rate|ratee|manque|faux|dehors)$/;
 const RX_NX=/^(suivant|suivants|suivante|prochain)$/;
-const RX_UN=/^(annule|annuler|annulee|corrige|corriger|erreur)$/;
+const RX_UN=/^(annul\w*|efface\w*|supprim\w*|retire\w*|corrig\w*|erreur|retour)$/;
 const tokensOf=t=>normTxt(t).split(/\s+/).filter(Boolean).flatMap(w=>{const m=w.match(/^(oui|non|nan)\1+$/);return m?Array(w.length/m[1].length).fill(m[1]):[w]});
 const cmdOf=w=>RX_YES.test(w)?'ok':RX_NO.test(w)?'ko':RX_UN.test(w)?'un':null;
 function voiceCmds(text){return tokensOf(text).map(cmdOf).filter(Boolean)}
@@ -562,7 +562,7 @@ function vstat(){
   if(!db.settings.voice)return ui.voiceErr||'Désactivée';
   const s=active();if(s&&s.status==='paused')return 'En pause';
   if(vkOn())return vkStat();
-  return (VK.deadMsg?VK.deadMsg+' — ':'')+(ui.listening?'● À l’écoute ('+(ui.micLabel?ui.micLabel:'micro du navigateur')+')'+(ui.lastHeard?' · entendu : « '+ui.lastHeard+' »':''):'Démarrage du micro…');
+  return (VK.deadMsg?VK.deadMsg+' — ':'')+(ui.voiceErr&&!ui.listening?ui.voiceErr:(ui.listening?'● À l’écoute ('+(ui.micLabel?ui.micLabel:'micro du navigateur')+')':'Démarrage du micro…')+' · micro '+(ui.cA?'✓':'✗')+' · son '+(ui.cS?'✓':'✗')+' · voix '+(ui.cV?'✓':'✗')+(ui.lastHeard?' · entendu : « '+ui.lastHeard+' »':'')+(ui.lastErr?' · erreur : '+ui.lastErr:''));
 }
 function refreshVoiceStatus(){const el=$('#vstat');if(el)el.textContent=vstat()}
 function voiceApply(c){
@@ -614,7 +614,16 @@ function releaseMic(){if(ui.micStream){try{ui.micStream.getTracks().forEach(t=>t
 async function startVoice(){
   if(!SR||rec||ui.srBusy)return;
   ui.srBusy=true;let tr=null;
-  /* Chrome 139+ : la reconnaissance accepte un micro précis ; on lui donne celui des écouteurs (mode appel). */
+  /* 1. Vérification de l'autorisation du micro (une seule fois) : message clair si le micro est bloqué. */
+  if(!ui.micOk&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    try{const t=await navigator.mediaDevices.getUserMedia({audio:true});t.getTracks().forEach(x=>x.stop());ui.micOk=true}
+    catch(e){
+      const n=e&&e.name;
+      if(n==='NotAllowedError'||n==='SecurityError'){ui.srBusy=false;voiceFatal(window.__memStore?'Cet aperçu bloque le micro : ouvrez l’appli depuis son adresse ou son icône.':'Micro refusé : autorisez-le dans les réglages du site (cadenas du navigateur).');return}
+      if(n==='NotFoundError'){ui.srBusy=false;voiceFatal('Aucun micro détecté sur cet appareil.');return}
+    }
+  }
+  /* 2. Option : micro des écouteurs donné directement à la reconnaissance (Chrome 139+). */
   if(!db.settings.hsforce)releaseMic();
   if(db.settings.hsforce&&CH_VER>=139&&!ui.noTrack&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
     try{
@@ -624,24 +633,33 @@ async function startVoice(){
   }
   ui.srBusy=false;
   if(rec||!voiceWanted())return;
-  const r=new SR();r.lang='fr-FR';r.continuous=db.settings.vcont!==false;r.interimResults=db.settings.vint!==false;r.maxAlternatives=1;
+  const r=new SR();r.lang=ui.lang||'fr-FR';r.continuous=db.settings.vcont!==false;r.interimResults=db.settings.vint!==false;r.maxAlternatives=1;
   r._d={};r._l={};r._got=false;r._t0=Date.now();
-  r.onresult=e=>{r._got=true;try{const q=e.results[e.results.length-1];ui.lastHeard=((q&&q[0]&&q[0].transcript)||'').trim().slice(0,24);refreshVoiceStatus()}catch(x){}onVoice(e)};
-  r.onstart=()=>{ui.listening=true;refreshVoiceStatus()};
-  r.onerror=e=>{const k=e.error;
+  r.onaudiostart=()=>{ui.cA=1;r._a=1;refreshVoiceStatus()};
+  r.onsoundstart=()=>{ui.cS=1;refreshVoiceStatus()};
+  r.onspeechstart=()=>{ui.cV=1;refreshVoiceStatus()};
+  r.onresult=e=>{r._got=true;ui.cV=1;try{const q=e.results[e.results.length-1];ui.lastHeard=((q&&q[0]&&q[0].transcript)||'').trim().slice(0,24)}catch(x){}refreshVoiceStatus();onVoice(e)};
+  r.onstart=()=>{ui.listening=true;ui.voiceErr='';refreshVoiceStatus()};
+  r.onerror=e=>{const k=e.error;ui.lastErr=k;
     if(k==='not-allowed'||k==='service-not-allowed')voiceFatal('Micro refusé : autorisez-le dans les réglages du navigateur.');
     else if(k==='network')voiceFatal('Reconnaissance vocale indisponible : une connexion Internet est nécessaire.');
+    else if(k==='language-not-supported'){ui.lang='fr'}
     else if(k==='audio-capture'){if(tr&&!ui.noTrack){ui.noTrack=true;releaseMic();vlogSys('micro des écouteurs refusé : micro du navigateur utilisé')}else voiceFatal('Aucun micro détecté.')}
-    else if(k!=='no-speech'&&k!=='aborted')vlogSys('erreur micro : '+k)};
+    else if(k!=='no-speech'&&k!=='aborted')vlogSys('erreur micro : '+k);
+    refreshVoiceStatus()};
   r.onend=()=>{ui.listening=false;if(rec===r)rec=null;
     const dur=Date.now()-r._t0;
     if(!r._got&&dur<1500)voiceFails++;else voiceFails=0;
-    if(voiceFails>=5){voiceFatal('La reconnaissance vocale s’arrête sans cesse. Réessayez.');return}
+    if(voiceFails>=5){voiceFails=0;ui.voiceErr='L’écoute s’arrête sans cesse : nouvel essai dans quelques secondes…';refreshVoiceStatus();return}
     vlogSys('micro relancé (écoute de '+(dur/1000).toFixed(1)+' s)');
     refreshVoiceStatus();
     if(voiceWanted())startVoice()};
   try{rec=r;try{if(tr)r.start(tr);else r.start()}catch(e){r.start()}}catch(e){rec=null;setTimeout(syncVoice,300)}
+  /* écoute qui ne démarre jamais (aucun signal audio en 7 s) : on la relance, et on abandonne le micro forcé s'il bloque */
+  setTimeout(()=>{if(rec===r&&!r._a){if(tr){ui.noTrack=true;releaseMic()}try{r.abort()}catch(e){}}},7000);
 }
+/* Filet de sécurité : si l'écoute est arrêtée alors qu'elle devrait tourner, on la relance. */
+setInterval(()=>{try{if(!document.hidden&&voiceWanted()&&!rec&&!ui.srBusy&&!vkOn())startVoice()}catch(e){}},3000);
 function syncVoice(){
   if(vkOn()){
     if(rec)stopVoice();
