@@ -1495,6 +1495,9 @@ async function vkListDevs(){
   vkUiRefresh();
 }
 const vkHeadset=()=>VK.devs.find(d=>d.label&&!RX_BAD_MIC.test(d.label)&&RX_HEAD_MIC.test(d.label));
+async function vkSig(){
+  try{return (await navigator.mediaDevices.enumerateDevices()).filter(d=>/^audio/.test(d.kind)&&d.deviceId!=='default'&&d.deviceId!=='communications').map(d=>d.kind+d.deviceId).sort().join('|')}catch(e){return ''}
+}
 async function vkOpenMic(){
   const md=navigator.mediaDevices;
   /* « raw » : micro brut (voix de l'appli claire). « call » : mode appel, le seul qui bascule sur le micro des écouteurs Bluetooth sous Android. */
@@ -1523,6 +1526,13 @@ async function vkCached(url){
   return r;
 }
 function vkScript(src){return new Promise((ok,ko)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>ko(new Error('script introuvable'));document.head.appendChild(sc)})}
+/* Les anciennes versions gardaient une nouvelle copie du modèle à chaque lancement : on efface tout, une seule fois. */
+async function vkCleanOld(){
+  try{if(localStorage.getItem('mt_vclean'))return}catch(e){return}
+  const ok=await new Promise(res=>{try{const q=indexedDB.deleteDatabase('/vosk');q.onsuccess=()=>res(true);q.onerror=q.onblocked=()=>res(false);setTimeout(()=>res(false),15000)}catch(e){res(false)}});
+  try{await caches.delete('mes-tirs-lourds-v1')}catch(e){}
+  if(ok)try{localStorage.setItem('mt_vclean','1')}catch(e){}
+}
 function vkLoadModel(){
   if(VK.model)return Promise.resolve(VK.model);
   if(VK.loading)return VK.loading;
@@ -1534,10 +1544,10 @@ function vkLoadModel(){
       if(!window.Vosk)throw new Error('moteur vocal non initialisé');
     }
     vkMsg('Téléchargement du modèle vocal (46 Mo, une seule fois)…');
-    let blob;try{blob=await (await vkCached(VK_REMOTE_MODEL)).blob()}catch(e){throw new Error('modèle introuvable ('+(e&&e.message||e)+')')}
-    vkMsg('Chargement du modèle vocal…');
-    const url=URL.createObjectURL(blob);
-    const m=await Promise.race([Vosk.createModel(url,-1),new Promise((_,ko)=>setTimeout(()=>ko(new Error('chargement du modèle trop long')),180000))]);
+    await vkCleanOld();
+    vkMsg('Chargement du modèle vocal… (46 Mo à télécharger la 1re fois)');
+    /* Adresse fixe : le moteur range le modèle sous ce nom et le réutilise aux lancements suivants. */
+    const m=await Promise.race([Vosk.createModel(VK_REMOTE_MODEL,-1),new Promise((_,ko)=>setTimeout(()=>ko(new Error('chargement du modèle trop long')),180000))]);
     VK.model=m;return m;
   })();
   VK.loading.catch(()=>{VK.loading=null});
@@ -1591,8 +1601,18 @@ function vkResult(text,fin){
   const h=$('#heard');if(h)h.innerHTML=vlogHTML();
 }
 function vkStep(n){try{n?localStorage.setItem('mt_vstep',n+'|'+Date.now()):localStorage.removeItem('mt_vstep')}catch(e){}}
+/* Si l'appli a planté deux fois pendant le démarrage du moteur, on passe au micro du navigateur pendant 1 h. */
+function vkCrashed(){
+  try{
+    let c=JSON.parse(localStorage.getItem('mt_vcrash')||'null');
+    if(!c||Date.now()-c.t>3600000)c={n:0,t:Date.now()};
+    if(localStorage.getItem('mt_vstep')){c={n:c.n+1,t:Date.now()};localStorage.removeItem('mt_vstep');localStorage.setItem('mt_vcrash',JSON.stringify(c))}
+    return c.n>=2;
+  }catch(e){return false}
+}
 async function vkStart(){
   if(VK.on||VK.starting)return;
+  if(vkCrashed()){VK.dead=true;VK.deadMsg='Moteur local mis en pause après deux plantages.';if(SR)refresh();else voiceFatal(VK.deadMsg);return}
   if(db.settings.vnative){VK.dead=true;VK.deadMsg='Mode léger : reconnaissance du navigateur.';if(SR)refresh();else voiceFatal('Reconnaissance du navigateur indisponible sur cet appareil.');return}
   VK.starting=true;vkStep('start');VK.err=null;VK.live=false;VK.gate=!speaking;
   const my=++VK.gen,dead=()=>my!==VK.gen;let stream=null;
@@ -1623,6 +1643,7 @@ async function vkStart(){
     tr.addEventListener('ended',()=>{if(VK.stream===stream){vkStop();setTimeout(syncVoice,500)}});
     Object.assign(VK,{rec,src,node,mute,stream,on:true,live:true,msg:'',devLabel:tr.label||'micro',pos:0,acc:0,cnt:0,hang:0,pre:[],seen:0,part:[],ent:null});
     VK.starting=false;vkStep(null);vkUiRefresh();
+    vkSig().then(x=>{VK.sig=x});
   }catch(e){
     vkStep(null);
     if(stream&&VK.stream!==stream)try{stream.getTracks().forEach(t=>t.stop())}catch(_){}
@@ -1653,7 +1674,15 @@ function vkStop(){
 function vkRestart(){if(VK.on||VK.starting){vkStop();setTimeout(syncVoice,250)}}
 if(VK_OK){
   let dcT;navigator.mediaDevices.addEventListener&&navigator.mediaDevices.addEventListener('devicechange',()=>{
-    clearTimeout(dcT);dcT=setTimeout(()=>{if(VK.on||VK.starting)vkRestart();else if(db.settings.voice)vkListDevs()},800)});
+    clearTimeout(dcT);dcT=setTimeout(async()=>{
+      if(VK.starting)return;
+      if(!VK.on){if(db.settings.voice)vkListDevs();return}
+      const x=await vkSig();
+      /* Ouvrir le micro Bluetooth déclenche aussi cet événement : sans ce test, le micro redémarre sans fin. */
+      if(x===VK.sig||Date.now()-(VK.lastRe||0)<8000)return;
+      VK.sig=x;VK.lastRe=Date.now();vkRestart();
+    },1500)});
+  window.addEventListener('pagehide',()=>vkStep(null));
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)return;
     if(VK.on&&VK.stream&&VK.stream.getAudioTracks()[0].readyState!=='live')vkRestart();else vkUnlock();
