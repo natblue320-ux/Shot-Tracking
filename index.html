@@ -1030,6 +1030,7 @@ function startSession(){
   if(pl){s.plan={pid:pl.id,name:pl.name,idx:0,ex:JSON.parse(JSON.stringify(pl.ex))};s.ex=pl.name;s.defType=null;s.durMin=null}
   if(f.gmode&&!s.plan)s.goal={mode:f.gmode,n:Math.max(1,parseInt(f.gn,10)||10)};
   if(!s.plan&&finTxt(f))s.ex=[s.ex,finTxt(f)].filter(Boolean).join(' · ');
+  preSet(s,f);
   db.sessions.push(s);db.activeId=s.id;
   if(s.defType){applyType(db.sel,s.defType,false)}
   ui.form.opp='';ui.form.place='';ui.form.note='';ui.form.dur='';ui.form.dt=0;
@@ -1047,6 +1048,7 @@ function addShot(made){
   s.lastTick=Date.now();ui.flash=made?'ok':'ko';
   buzz(made?25:[18,30,18]);save();wake();refresh();
   if(ce&&(made||ce.shoot)&&exVal(ce,exStats(s,ei))===ce.target)notifyReached(s);
+  effort(s);
   if(!ce&&s.goal&&(made||s.goal.mode==='t')&&goalCount(s)===s.goal.n){beep('reach');speak('Objectif atteint. Bravo.');toast('🎯 Objectif atteint !')}
 }
 /* Avec un programme, « annuler » ne touche que les tirs de l'exercice en cours, jamais ceux d'un exercice précédent. */
@@ -1174,7 +1176,7 @@ document.addEventListener('pointerup',()=>h3x=null);document.addEventListener('p
 document.addEventListener('pointermove',e=>{if(h3x===null)return;h3a=Math.max(-45,Math.min(45,h3a+(e.clientX-h3x)/3));h3x=e.clientX;document.documentElement.style.setProperty('--rz',h3a+'deg')});
 const _fin=finishS;finishS=function(){const b=recs();_fin.apply(this,arguments);const n=recs();if((b.row&&n.row>b.row)||(b.pc&&n.pc>b.pc)||(b.max&&n.max>b.max)){toast('🏆 Nouveau record ! 🎉');speak('Nouveau record')}};
 const routines=()=>db.routines||(db.routines=[]);
-const _vd=viewDribble;viewDribble=()=>_vd()+`<h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
+const _vd=viewDribble;viewDribble=()=>_vd()+`<button class="btn block" data-gm="react">🎲 Dribble réaction (1 min)</button><h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
 let drPlan='';
 const _drs=drStop;drStop=function(end){const p=drPlan;drPlan='';_drs(end);if(end&&p&&planById(p)){ui.form.plan=p;ui.form.kind='training';ui.tab='saisie';refresh();toast('Place aux tirs : touche Commencer')}};
 document.addEventListener('click',ev=>{
@@ -1189,6 +1191,163 @@ document.addEventListener('click',ev=>{
     routines().push({n,ids,plan:(db.plans[p-1]||{}).id||''});save();refresh()}
   else if(a==='rgo'){const r=routines()[i];drPlan=r.plan;drStart(r.ids.map(id=>drills().find(e=>e.id===id)).filter(Boolean))}
   else if(a==='rdel'){if(confirm('Supprimer cette routine ?')){routines().splice(i,1);save();refresh()}}
+});
+/* ========== Bilan, badges et défis ========== */
+const daysAgo=n=>{const d=new Date();d.setDate(d.getDate()-n);return isoOf(d)};
+const myDrib=()=>(db.dlog||[]).filter(x=>x.pid===db.pid);
+const line=(a,b)=>`<div style="display:flex;justify-content:space-between;gap:8px;margin-top:6px"><span>${esc(a)}</span><b>${b}</b></div>`;
+const rate=a=>Math.round(100*sumShots(a)/a.length)+' % ('+sumShots(a)+'/'+a.length+')';
+function finStats(){
+  const g={},all=FINS.concat(db.fins||[]);
+  for(const s of db.sessions)for(const h of s.shots){
+    const e=s.plan?s.plan.ex[h.e]||{}:{fin:all.find(f=>(s.ex||'').includes(f)),hand:['Main droite','Main gauche'].find(f=>(s.ex||'').includes(f))};
+    if(e.fin){const k=e.fin+(e.hand?' · '+e.hand:'');(g[k]=g[k]||[]).push(h)}
+  }
+  return Object.keys(g).sort().map(k=>line(k,rate(g[k]))).join('')||'<p class="mut small">Choisis une finition dans un exercice pour voir ta réussite.</p>';
+}
+function curve(){
+  const z=ui.cz||'';let rows='';
+  for(let w=7;w>=0;w--){const a=daysAgo(w*7+6),b=daysAgo(w*7);const sh=db.sessions.filter(s=>s.date>=a&&s.date<=b).flatMap(s=>s.shots).filter(h=>!z||h.z===z);
+    if(sh.length){const p=Math.round(100*sumShots(sh)/sh.length);rows+=line(w?'Il y a '+w+' sem.':'7 derniers jours',p+' % · '+sh.length+' tirs')+`<div style="height:8px;border-radius:4px;width:${p}%;background:${heatGlow(p).c}"></div>`}}
+  return `<select id="cz"><option value="">Toutes les zones</option>${Object.keys(ZONES).map(k=>`<option value="${k}"${z===k?' selected':''}>${ZONES[k]}</option>`).join('')}</select>${rows||'<p class="mut small">Pas encore de tirs.</p>'}`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='cz'){ui.cz=e.target.value;refresh()}});
+function weekSum(){
+  const from=daysAgo(6),sh=db.sessions.filter(s=>s.date>=from).flatMap(s=>s.shots);
+  const a=agg(sh,x=>x.z||'none'),z=Object.keys(a).filter(k=>ZONES[k]&&a[k].n>=5).sort((x,y)=>a[y].m/a[y].n-a[x].m/a[x].n);
+  return line('Tirs',sh.length?rate(sh):'0')+line('Dribble',Math.round(myDrib().filter(x=>x.d>=from).reduce((t,x)=>t+x.sec,0)/60)+' min')+(z.length>1?line('Point fort',ZONES[z[0]])+line('À travailler',ZONES[z[z.length-1]]):'<p class="mut small">Point fort et point faible : 5 tirs sur au moins 2 zones.</p>');
+}
+function badges(){
+  const n=db.sessions.reduce((t,s)=>t+s.shots.length,0),m=myDrib().reduce((t,x)=>t+x.sec,0)/60;
+  const D=[...new Set(db.sessions.filter(s=>s.shots.length).map(s=>s.date).concat(myDrib().map(x=>x.d)))].sort();
+  let best=0,run=0,prev=0;for(const d of D){const t=Date.parse(d);run=t-prev===864e5?run+1:1;prev=t;best=Math.max(best,run)}
+  return [['100 tirs',n>=100],['500 tirs',n>=500],['1 000 tirs',n>=1000],['3 jours d’affilée',best>=3],['7 jours d’affilée',best>=7],['1 h de dribble',m>=60]].map(([t,ok])=>line(t,ok?'🏅':'🔒')).join('');
+}
+const viewBilan=()=>[['📅 Ma semaine',weekSum()],['🏀 Finitions, main droite et gauche',finStats()],['📈 Progrès par semaine',curve()],['⭐ Niveaux par zone',levels()],['↔️ Mes ratés',missStats()],['🆚 Entraînement → match',vsStats()],['🎖 Badges',badges()],['🩺 Réussite selon la forme',formStats()]].map(([t,h])=>`<div class="card"><b>${t}</b>${h}</div>`).join('');
+const WORLD='Autour du monde';
+function worldBest(){const t=db.sessions.filter(s=>s.status==='done'&&s.plan&&s.plan.name===WORLD&&s.plan.ex.every((e,i)=>exStats(s,i).m>=1)).map(s=>Math.round(s.elapsed/1000));return t.length?mmss(Math.min(...t)):'—'}
+const ttBest=()=>(db.tt||{})[db.pid]||0;
+const gameCard=()=>`<div class="card"><b>🎮 Défis</b><button class="btn block" data-y="clutch">🚨 Fin de match (réussis : ${clScore()})</button><button class="btn block" data-x="ft">🧘 Routine du lancer franc</button><button class="btn block" data-gm="world">🌍 Autour du monde (record : ${worldBest()})</button><button class="btn block" data-gm="tt">⏱ 1 minute (record : ${ttBest()})</button></div>`;
+let GM=null;
+function gmStart(kind){
+  const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);
+  GM={kind,el,score:0,end:Date.now()+63000,next:0,move:'Prépare-toi',left:63};
+  speak('Prépare-toi');wake();gmDraw();GM.timer=setInterval(gmTick,200);
+}
+function gmDraw(){const g=GM,go=g.left<=60;
+  g.el.innerHTML=`<h2>${g.kind==='tt'?'Paniers en 1 minute':esc(g.move)}</h2><div class="drt">${go?g.left:g.left-60}</div>${g.kind==='tt'?`<div class="drt">${g.score}</div>`:''}<div class="drb">${g.kind==='tt'&&go?'<button data-gm="plus" style="min-height:120px;min-width:220px;font-size:28px">＋1 panier</button>':''}<button data-gm="quit">■ Arrêter</button></div>`}
+function gmTick(){
+  const g=GM,now=Date.now(),left=Math.ceil((g.end-now)/1000);
+  if(left<=0){gmStop(true);return}
+  if(g.kind==='react'&&left<=60&&now>=g.next){const M=['Crossover','Entre les jambes','Dans le dos','Spin','Hésitation'].filter(x=>x!==g.move);g.move=M[Math.floor(Math.random()*M.length)];g.next=now+2500+Math.random()*2000;speak(g.move);beep('next');g.left=0}
+  if(left!==g.left){g.left=left;gmDraw()}
+}
+function gmStop(end){
+  const g=GM;if(!g)return;clearInterval(g.timer);g.el.remove();GM=null;if(!db.activeId)release();
+  if(g.kind==='react'){const sec=Math.min(60,Math.round((Date.now()-g.end+63000)/1000)-3);if(sec>0)(db.dlog=db.dlog||[]).push({pid:db.pid,d:todayISO(),sec})}
+  else if(end&&g.score>ttBest()){(db.tt=db.tt||{})[db.pid]=g.score;toast('🏆 Nouveau record : '+g.score);speak('Nouveau record')}
+  if(end){beep('reach');speak('Terminé')}
+  save();refresh();
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-gm]');if(!b)return;const a=b.dataset.gm;
+  if(a==='world')newPlan(WORLD,Object.keys(ZONES).filter(z=>z!=='ft').map(z=>({zone:z,ty:defTypeForZone(z),sit:'',target:1,name:''})));
+  else if(a==='plus'){GM.score++;buzz(25);gmDraw()}
+  else if(a==='quit')gmStop(false);
+  else gmStart(a);
+});
+/* ========== Objectif hebdo, forme, fatigue, routine LF, temps par atelier ========== */
+const wg=()=>(db.wg||(db.wg={n:500,m:30}));
+function wgCard(){
+  const from=daysAgo(6),n=db.sessions.filter(s=>s.date>=from).reduce((t,s)=>t+s.shots.length,0),m=Math.round(myDrib().filter(x=>x.d>=from).reduce((t,x)=>t+x.sec,0)/60);
+  const bar=(l,v,o)=>line(l,v+' / '+o+(v>=o?' ✓':''))+`<progress value="${Math.min(v,o)}" max="${o}" style="width:100%"></progress>`;
+  return `<div class="card"><b>🎯 Objectif sur 7 jours</b>${bar('Tirs',n,wg().n)}${bar('Minutes de dribble',m,wg().m)}<button class="btn block" data-x="wg">Modifier</button></div>`;
+}
+const FORM=['En forme','Un peu fatigué','Très fatigué'],PAIN=['Aucune','Une gêne','Une douleur'];
+function preFields(f){
+  const sel=(k,l,v)=>`<label class="fld"><span>${l}</span><select data-c="form" data-k="${k}"><option value="">—</option>${v.map((x,i)=>`<option value="${i}"${f[k]===String(i)?' selected':''}>${x}</option>`).join('')}</select></label>`;
+  return sel('pf','Forme avant la séance',FORM)+sel('pd','Douleur avant la séance',PAIN)+`<label class="fld"><span>Mode</span><select data-c="form" data-k="tired"><option value="">Normal</option><option value="1"${f.tired?' selected':''}>Sous fatigue (effort tous les 5 tirs)</option></select></label>`;
+}
+function preSet(s,f){
+  if(f.pf||f.pd)s.pre={f:f.pf?+f.pf:null,p:f.pd?+f.pd:null};
+  if(f.pd==='2')toast('Douleur : ne force pas, et parles-en à ton coach ou à un médecin');
+  else if(f.tired)s.tired=true;
+}
+function effort(s){
+  if(!s.tired||!s.shots.length||s.shots.length%5)return;
+  const e=['10 pompes','un sprint aller-retour','10 squats sautés'][(s.shots.length/5-1)%3];
+  speak('Fais '+e+', puis tire');toast('💦 '+e+', puis tire');beep('next');
+}
+function formStats(){
+  const row=(l,f)=>{const sh=db.sessions.filter(f).flatMap(s=>s.shots);return sh.length?line(l,rate(sh)):''};
+  return (FORM.map((l,i)=>row(l,s=>s.pre&&s.pre.f===i)).join('')+PAIN.map((l,i)=>row('Douleur : '+l.toLowerCase(),s=>s.pre&&s.pre.p===i)).join('')+row('Sous fatigue',s=>s.tired)+row('Mode normal',s=>!s.tired))||'<p class="mut small">Pas encore de séances.</p>';
+}
+let txLast=Date.now();
+setInterval(()=>{
+  const now=Date.now(),d=Math.min(900,(now-txLast)/1000);txLast=now;
+  const s=active();if(!s||s.status!=='active'||!s.plan)return;
+  const t=s.tx||(s.tx={}),i=s.plan.idx;t[i]=(t[i]||0)+d;
+  const el=document.getElementById('extime');if(el)el.textContent=mmss(Math.round(t[i]));
+},1000);
+const timeLive=s=>s.plan?`<div class="card">⏱ Temps sur cet exercice : <b id="extime">${mmss(Math.round((s.tx||{})[s.plan.idx]||0))}</b></div>`:'';
+const timeCard=s=>s.plan&&s.tx?`<div class="card"><b>⏱ Temps par exercice</b>${s.plan.ex.map((e,i)=>s.tx[i]?line((i+1)+'. '+exFull(e),mmss(Math.round(s.tx[i]))):'').join('')}</div>`:'';
+let FT=null;
+function ftStop(){clearInterval(FT.timer);FT.el.remove();FT=null;if(!db.activeId)release()}
+function ftStart(){
+  const P=[['Respire',4],['Trois dribbles',3],['Coude sous le ballon',2],['Vise le cercle',2],['Tire et garde le geste',3],['Récupère le ballon',5]];
+  const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);
+  let i=0,left=P[0][1];const draw=()=>el.innerHTML=`<h2>${P[i][0]}</h2><div class="drt">${left}</div><div class="drb"><button data-x="ftstop">■ Arrêter</button></div>`;
+  wake();speak(P[0][0]);draw();
+  FT={el,timer:setInterval(()=>{if(document.hidden)return;wake();if(--left<=0){i=(i+1)%P.length;left=P[i][1];speak(P[i][0]);beep('tick')}draw()},1000)};
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-x]');if(!b)return;const a=b.dataset.x;
+  if(a==='ft')ftStart();else if(a==='ftstop')ftStop();
+  else{const n=parseInt(prompt('Objectif de tirs sur 7 jours',wg().n),10),m=parseInt(prompt('Minutes de dribble sur 7 jours',wg().m),10);if(n>0)wg().n=n;if(m>0)wg().m=m;save();refresh()}
+});
+/* ========== Programme du jour, niveaux, ratés, fin de match ========== */
+function dayPlan(n){
+  const a=agg(shotsOf(db.sessions,'all'),x=>x.z||'none'),r=z=>a[z]&&a[z].n>=5?a[z].m/a[z].n:0.5;
+  const z=Object.keys(ZONES).filter(z=>z!=='ft').sort((x,y)=>r(x)-r(y));
+  const ex=z.slice(0,n-1).concat('ft').map(z=>({zone:z,ty:defTypeForZone(z),sit:'',target:10,shoot:true,name:''}));
+  newPlan('Programme du jour · '+fmtDate(todayISO()),ex);
+}
+const dayCard=()=>`<div class="card"><b>📋 Programme du jour</b><div class="seg s3" style="margin:8px 0 0"><button data-y="p3">15 min</button><button data-y="p5">30 min</button><button data-y="p7">45 min</button></div></div>`;
+function levels(){
+  const S=db.sessions.slice().sort((a,b)=>a.createdAt-b.createdAt);
+  return Object.keys(ZONES).map(z=>{let l=1,ok=0;for(const s of S){const sh=s.shots.filter(h=>h.z===z);if(sh.length<5)continue;const goal=(z==='ft'?60:35)+5*(l-1);if(100*sumShots(sh)/sh.length>=goal&&++ok===3){l++;ok=0}}
+    return line(ZONES[z],'Niv. '+l+' · '+ok+'/3 à '+((z==='ft'?60:35)+5*(l-1))+' %')}).join('')+'<p class="mut small">Une séance compte à partir de 5 tirs sur la zone.</p>';
+}
+const DIRS={c:'Court',l:'Long',g:'Gauche',d:'Droite'};
+function missRow(s){const h=s.shots[s.shots.length-1];if(!h||h.m)return '';
+  return `<div class="card"><b>Raté comment ?</b><div style="display:flex;gap:6px;margin-top:8px">${Object.entries(DIRS).map(([k,v])=>`<button class="btn${h.d===k?' pri':''}" style="flex:1;padding:0 4px" data-y="d${k}">${v}</button>`).join('')}</div></div>`}
+function missStats(){const m=db.sessions.flatMap(s=>s.shots).filter(h=>h.d);return m.length?Object.entries(DIRS).map(([k,v])=>line(v,Math.round(100*m.filter(h=>h.d===k).length/m.length)+' %')).join(''):'<p class="mut small">Après un raté, indique court, long, gauche ou droite.</p>'}
+function vsStats(){
+  return Object.keys(ZONES).map(z=>{const g=m=>db.sessions.filter(s=>(s.kind==='match')===m).flatMap(s=>s.shots).filter(h=>h.z===z),t=g(false),m=g(true);
+    if(t.length<5||m.length<5)return '';const p=a=>Math.round(100*sumShots(a)/a.length),d=p(m)-p(t);return line(ZONES[z],p(t)+' % → '+p(m)+' %'+(d<=-10?' ⚠️':''))}).join('')||'<p class="mut small">Il faut 5 tirs à l’entraînement et 5 en match sur une même zone.</p>';
+}
+let CL=null;
+const clScore=()=>{const a=(db.clutch||[]).filter(x=>x.pid===db.pid);return a.filter(x=>x.ok).length+'/'+a.length};
+function clStop(){clearInterval(CL.timer);CL.el.remove();CL=null;if(!db.activeId)release();refresh()}
+function clNew(){
+  const sec=[10,7,5,3][Math.random()*4|0],[txt,shot]=[['Mené d’un point','Tire à 2 points'],['Mené de 2 points','Égalise ou tire à 3 points'],['Mené de 3 points','Il faut un 3 points'],['Égalité','Marque pour gagner']][Math.random()*4|0];
+  Object.assign(CL,{sec,txt,shot,end:Date.now()+(sec+4)*1000,res:null,go:false,shown:null});speak(sec+' secondes. '+txt);clDraw();
+}
+function clDraw(){const left=Math.ceil((CL.end-Date.now())/1000);CL.shown=left;
+  CL.el.innerHTML=`<h2>${CL.txt}</h2><p>${CL.shot}</p><div class="drt">${CL.res||(left>CL.sec?'Prêt ?':Math.max(0,left))}</div><div class="drb">${CL.res?'<button data-y="next">Nouvelle situation</button>':'<button data-y="ok">✓ Marqué</button><button data-y="ko">✕ Raté</button>'}<button data-y="quit">■ Arrêter</button></div>`}
+function clEnd(ok){(db.clutch=db.clutch||[]).push({pid:db.pid,ok});save();CL.res=ok?'🏆':'✕';speak(ok?'Panier gagnant':'Raté');clDraw()}
+function clStart(){
+  const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);CL={el};wake();clNew();
+  CL.timer=setInterval(()=>{if(CL.res||document.hidden)return;wake();const left=Math.ceil((CL.end-Date.now())/1000);
+    if(!CL.go&&left<=CL.sec){CL.go=true;beep('reach')}
+    if(left<=-2){clEnd(false);return} /* 2 s de marge pour toucher le bouton après le buzzer */
+    if(left!==CL.shown){if(left===0)beep('reach');clDraw()}},200);
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-y]');if(!b)return;const a=b.dataset.y;
+  if(a[0]==='p')dayPlan(+a[1]);
+  else if(a[0]==='d'){const s=active(),h=s&&s.shots[s.shots.length-1];if(h){h.d=a[1];save();refresh()}}
+  else if(a==='clutch')clStart();else if(a==='next')clNew();else if(a==='quit')clStop();else clEnd(a==='ok');
 });
 function finishS(){
   const s=active();if(!s)return;
@@ -1300,7 +1459,7 @@ function startView(){
       <datalist id="exl">${ex.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
       <label class="fld"><span>Durée en minutes (optionnel)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="dur" value="${esc(f.dur)}" placeholder="Sinon : chronomètre"></label>
       <label class="fld"><span>Type de tir de l'exercice (optionnel)</span><select data-c="form" data-k="defType"><option value="">Non précisé</option>${types}</select></label>`}`}
-    ${finSel('data-c="form"',f)}<label class="fld"><span>Objectif de la séance</span><select data-c="form" data-k="gmode"><option value="">Libre</option><option value="m"${f.gmode==='m'?' selected':''}>En marquer</option><option value="t"${f.gmode==='t'?' selected':''}>En tirer</option></select></label>
+    ${preFields(f)}${finSel('data-c="form"',f)}<label class="fld"><span>Objectif de la séance</span><select data-c="form" data-k="gmode"><option value="">Libre</option><option value="m"${f.gmode==='m'?' selected':''}>En marquer</option><option value="t"${f.gmode==='t'?' selected':''}>En tirer</option></select></label>
     <label class="fld"><span>Combien ? (si objectif)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="gn" value="${esc(f.gn||10)}"></label>
     <label class="fld"><span>Note (optionnel)</span><textarea data-c="form" data-k="note" rows="2">${esc(f.note)}</textarea></label>
     <label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${db.settings.detailed?'checked':''}><i></i></span></label>
@@ -1319,7 +1478,7 @@ function detailCard(){
 }
 function liveMain(s){
   const det=db.settings.detailed;
-  return `${goalBar(s)}${s.shots.length?'':tipRecall()}${s.plan?`<div class="card mut small">📋 Programme : <b style="color:var(--text)">${esc(s.plan.name)}</b> · chaque tir est rangé dans l’exercice en cours (type et zone automatiques).</div>`:''}<div class="card"${s.plan?' hidden':''}><label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${det?'checked':''}><i></i></span></label></div>
+  return `${missRow(s)}${timeLive(s)}${goalBar(s)}${s.shots.length?'':tipRecall()}${s.plan?`<div class="card mut small">📋 Programme : <b style="color:var(--text)">${esc(s.plan.name)}</b> · chaque tir est rangé dans l’exercice en cours (type et zone automatiques).</div>`:''}<div class="card"${s.plan?' hidden':''}><label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${det?'checked':''}><i></i></span></label></div>
   ${voiceCard()}
   ${det&&!s.plan?detailCard():''}
   ${s.note?`<div class="card mut small">📝 ${esc(s.note)}</div>`:''}
@@ -1451,7 +1610,7 @@ function viewHome(){
   if(s){const sn=s.shots.length,sm=sumShots(s.shots);
     h+=`<button class="scard live" data-a="tab" data-v="saisie"><div class="l1"><span class="t">${s.status==='paused'?'⏸ Session en pause':'● Session en cours'}</span><span class="sc">${sm}/${sn} · ${fmtPct(sm,sn)}</span></div><div class="s">${esc(titleOf(s))} · touchez pour continuer</div></button>`;
   }else h+=`<button class="btn pri block xl" style="margin:0 0 12px" data-a="tab" data-v="saisie">▶ Nouvelle session</button>`;
-  h+=bkCard()+wkCard()+heat3d()+recCard()+wxHomeCard();
+  h+=bkCard()+`<button class="btn block" data-a="bkexport">☁️ Sauvegarder (Drive ou téléchargement)</button>`+wkCard()+dayCard()+wgCard()+heat3d()+recCard()+gameCard()+wxHomeCard();
   if(!n)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé apparaîtra ici, et votre carte de chaleur dans Suivi → Statistiques.</div>`+homeGoals();
   const w1=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(6)),'all'),w0=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(13)&&x.date<cutoffISO(6)),'all');
   let delta='';
@@ -1601,6 +1760,7 @@ function sheetHTML(o){
     return `<div class="ph"><h2>${esc(titleOf(s))}</h2>${closeBtn()}</div>
     <div class="card" style="text-align:center"><div style="font-size:40px;font-weight:800">${m}/${n} – ${fmtPct(m,n)}</div><div class="mut small">${fmtDate(s.date)}${s.loc?(s.loc==='int'?' · 🏠 intérieur':' · 🌳 extérieur'):''}${d?' · '+d+' min':''}</div></div>
     ${isAct?'':tipCard(s)}
+    ${timeCard(s)}
     ${rpSessCard(s)}
     ${s.plan?`<div class="card"><h3>Programme : ${esc(s.plan.name)}</h3>${s.plan.ex.map((e,i)=>{const st=exStats(s,i);return `<div class="br"><div class="t"><span>${i+1}. ${esc(exFull(e))}</span><span>${st.m}/${e.target} <em>(${fmtPct(st.m,st.n)})</em></span></div><div class="b"><i style="width:${Math.min(100,Math.round(100*st.m/e.target))}%"></i></div></div>`}).join('')}</div>`:''}
     <div class="card"><h3>Tirs (touchez pour modifier)</h3>${n?`<div class="dots wrap">${dots}</div>`:'<p class="mut small">Aucun tir.</p>'}
@@ -1755,7 +1915,7 @@ function scDayCard(day){
 function bkCard(){
   if(!db.sessions||!db.sessions.length)return '';
   const last=db.settings.lastBackup||0,days=Math.floor((Date.now()-last)/864e5);
-  if(last&&days<14)return '';
+  if(last&&days<7)return '';
   return `<div class="card"><b>💾 Sauvegarde conseillée</b><p class="mut small" style="margin:4px 0 8px">${last?'Dernière sauvegarde il y a '+days+' jours.':'Vos données ne sont enregistrées que dans ce navigateur : une sauvegarde évite de tout perdre si vous changez de téléphone.'}</p><button class="btn block" data-a="bkexport">Sauvegarder maintenant</button></div>`;
 }
 (function(){
@@ -2640,8 +2800,8 @@ function plManage(){
 const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+tnDue()+_vhome()};
 const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+progCard()};
 const _vobj=viewObj;viewObj=function(){return _vobj()+plManage()+libCard()+trashCard()};
-const TITLES={dribble:'Dribble',match:'Matchs',accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
-const GROUPS={histo:[['histo','Historique'],['stats','Statistiques']],match:[['match','Matchs'],['obj','Objectifs'],['meteo','Météo']]};
+const TITLES={bilan:'Bilan',dribble:'Dribble',match:'Matchs',accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
+const GROUPS={histo:[['histo','Historique'],['stats','Statistiques'],['bilan','Bilan']],match:[['match','Matchs'],['obj','Objectifs'],['meteo','Météo']]};
 const groupOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].some(x=>x[0]===t))||t;
 function subNav(){const g=GROUPS[groupOf(ui.tab)];return g?`<div class="seg s3">${g.map(([v,l])=>`<button class="${ui.tab===v?'on':''}" data-a="tab" data-v="${v}">${l}</button>`).join('')}</div>`:''}
 function render(){
@@ -2655,7 +2815,7 @@ function render(){
   }
   ui.flash=null;
   const main=$('#main'),st=main.scrollTop;
-  main.innerHTML=subNav()+(ui.tab==='dribble'?viewDribble():ui.tab==='accueil'?viewHome():ui.tab==='saisie'?(s?liveMain(s):startView()):ui.tab==='histo'?viewHisto():ui.tab==='stats'?viewStats():ui.tab==='meteo'?viewMeteo():ui.tab==='match'?viewMatch():viewObj());
+  main.innerHTML=subNav()+(ui.tab==='bilan'?viewBilan():ui.tab==='dribble'?viewDribble():ui.tab==='accueil'?viewHome():ui.tab==='saisie'?(s?liveMain(s):startView()):ui.tab==='histo'?viewHisto():ui.tab==='stats'?viewStats():ui.tab==='meteo'?viewMeteo():ui.tab==='match'?viewMatch():viewObj());
   main.scrollTop=ui.lastTab===ui.tab?st:0;ui.lastTab=ui.tab;
   document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.v===groupOf(ui.tab);b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if((s&&s.status==='active')||clockRunning())wake();else release();
@@ -2791,9 +2951,9 @@ const A={
   async bkexport(){
     const data={app:'mes-tirs',v:1,at:new Date().toISOString(),db,sched:(()=>{try{return JSON.parse(localStorage.getItem('mt_sched')||'null')}catch(e){return null}})()};
     const name='mes-tirs-sauvegarde-'+isoD(new Date())+'.json',file=new File([JSON.stringify(data)],name,{type:'application/json'});
-    db.settings.lastBackup=Date.now();save();
-    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sauvegarde Mes tirs'});refresh();return}}catch(e){if(e&&e.name==='AbortError')return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);refresh();
+    const done=()=>{db.settings.lastBackup=Date.now();save();refresh()};
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sauvegarde Mes tirs'});done();return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);done();
   },
   bkrestore(){$('#fbk').click()},
   'sc-add'(el){openSheet({k:'sitem',d:{id:null,d:+el.dataset.day||1,k:'c',t:'',s:'08:00',e:'09:00',dep:'',x:''}})},
