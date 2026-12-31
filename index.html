@@ -430,8 +430,10 @@ body::before{will-change:auto!important}
 #drp .drb{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
 #drp button{min-height:52px;padding:0 18px;border-radius:26px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:16px}
 </style>
+<style>.h3d{position:relative;perspective:900px;margin:0 0 70px;touch-action:pan-y}.h3d .plane,.h3d .bars{transform:rotateX(42deg) rotateZ(var(--rz,0deg));transform-style:preserve-3d}.h3d .bars{position:absolute;left:14px;right:14px;top:48px;aspect-ratio:300/210;pointer-events:none}.h3d .bars i{position:absolute;width:14px;margin-left:-7px;transform-origin:bottom;translate:0 -100%;transform:rotateX(-90deg);border-radius:6px 6px 0 0;box-shadow:inset -5px 0 #0003}.h3d .bars b{position:absolute;bottom:100%;left:-10px;font-size:11px;font-style:normal}
+#spl{position:fixed;inset:0;z-index:2000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:800;animation:splo .3s 1.4s forwards}#spl span{font-size:80px;animation:bnc .5s ease-in infinite alternate}@keyframes bnc{from{transform:translateY(-50px) rotate(0)}to{transform:translateY(10px) rotate(120deg) scale(1.1,.85)}}@keyframes splo{to{opacity:0;visibility:hidden}}</style>
 </head>
-<body>
+<body><div id="spl" onclick="this.remove()"><span>🏀</span>Mes tirs</div><script>setTimeout(()=>{const x=document.getElementById('spl');if(x)x.remove()},1700)</script>
 <div id="app">
   <main id="main"></main>
   <div id="topbar"><header id="hdr"></header><section id="live" hidden></section></div>
@@ -930,10 +932,10 @@ async function vtCopy(){
 const planById=id=>db.plans.find(p=>p.id===id);
 function defTypeForZone(z){if(!z)return '';if(z==='ft')return 'ft';const ok=ZT[z];if(ok[0]==='3')return '3';if(z==='paint')return db.settings.layup?'layup':'2';return db.settings.mid?'mid':'2'}
 function exLabel(e){return e.name||(e.zone?ZONES[e.zone]:(e.ty?TYPES[e.ty]:'Tirs libres'))}
-const exFull=e=>exLabel(e)+(e.sit&&SITS[e.sit]?' ('+SITS[e.sit].toLowerCase()+')':'')
+const exFull=e=>finTxt(e,1)+exLabel(e)+(e.sit&&SITS[e.sit]?' ('+SITS[e.sit].toLowerCase()+')':'')
 const curEx=s=>s&&s.plan?(s.plan.ex[s.plan.idx]||null):null;
 function exStats(s,i){let m=0,n=0,run=0,best=0;for(const h of s.shots)if(h.e===i){n++;m+=h.m;run=h.m?run+1:0;if(run>best)best=run}return{m,n,run:best}}
-const exReached=s=>{const e=curEx(s);if(!e)return false;const st=exStats(s,s.plan.idx);return (e.row?st.run:st.m)>=e.target};
+const exReached=s=>{const e=curEx(s);if(!e)return false;const st=exStats(s,s.plan.idx);return (exVal(e,st))>=e.target};
 function speak(text){
   if(!db.settings.speak||!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
   try{
@@ -953,7 +955,7 @@ function exSpeech(s){
     +'Zone : '+(e.zone?P(ZONES[e.zone]):'toutes les zones')+'. '
     +(ty&&TYPES[ty]?'Tir : '+P(TYPES[ty])+'. ':'')
     +(e.sit&&SITS[e.sit]?'Situation : '+SITS[e.sit].toLowerCase()+'. ':'')
-    +'Objectif : '+e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée. ':'. ')+'Conseil : '+exTip(e);
+    +'Objectif : '+e.target+(e.shoot?' tirés':e.target>1?' réussis':' réussi')+(e.row?' d’affilée. ':'. ')+'Conseil : '+exTip(e);
 }
 function announceEx(s){const t=exSpeech(s);if(t)speak(t)}
 function notifyReached(s){
@@ -998,13 +1000,13 @@ function finishPlan(){
 }
 function planBar(s){
   const e=curEx(s);if(!e)return '';
-  const st=exStats(s,s.plan.idx),val=e.row?st.run:st.m,done=val>=e.target,pc=Math.min(100,Math.round(100*val/e.target));
+  const st=exStats(s,s.plan.idx),val=exVal(e,st),done=val>=e.target,pc=Math.min(100,Math.round(100*val/e.target));
   const ty=e.ty||(e.zone?defTypeForZone(e.zone):'');
   const row=(k,v)=>`<div class="pl-r"><span>${k}</span><b>${esc(v)}</b></div>`;
   const rows=row('Zone',e.zone?ZONES[e.zone]:'Libre (toutes zones)')
     +(ty&&TYPES[ty]?row('Tir',TYPES[ty]):'')
     +(e.sit&&SITS[e.sit]?row('Situation',SITS[e.sit]):'')
-    +row('Objectif',e.target+(e.target>1?' réussis':' réussi')+(e.row?' d’affilée':''));
+    +row('Objectif',e.target+(e.shoot?' tirés':e.target>1?' réussis':' réussi')+(e.row?' d’affilée':''));
   const map=e.zone?`<div class="pl-map">${courtSVG({sel:e.zone})}</div>`:'';
   return `<div class="pl"><div class="pl-t"><span class="tag">${s.plan.idx+1}/${s.plan.ex.length}</span><span class="pl-l">${esc(exLabel(e))}</span><button class="pl-re" data-a="reread" aria-label="Relire l’exercice à voix haute">🔊</button><b class="pl-c">${val}<small>/${e.target}</small></b></div><div class="pl-d"><div class="pl-i">${rows}</div>${map}</div><label class="row small" style="margin:4px 0"><span>🔁 D’affilée (sans rater)</span><span class="sw"><input type="checkbox" data-c="exrow" ${e.row?'checked':''}><i></i></span></label><div class="small mut" style="margin:6px 0">💡 ${esc(exTip(e))}</div><div class="gbar"><i style="width:${pc}%"></i></div>${done?'<div class="pl-ok">✓ Objectif atteint · dites « suivant »</div>':''}</div>`;
 }
@@ -1027,6 +1029,7 @@ function startSession(){
   const pl=kind==='training'&&f.plan?planById(f.plan):null;
   if(pl){s.plan={pid:pl.id,name:pl.name,idx:0,ex:JSON.parse(JSON.stringify(pl.ex))};s.ex=pl.name;s.defType=null;s.durMin=null}
   if(f.gmode&&!s.plan)s.goal={mode:f.gmode,n:Math.max(1,parseInt(f.gn,10)||10)};
+  if(!s.plan&&finTxt(f))s.ex=[s.ex,finTxt(f)].filter(Boolean).join(' · ');
   db.sessions.push(s);db.activeId=s.id;
   if(s.defType){applyType(db.sel,s.defType,false)}
   ui.form.opp='';ui.form.place='';ui.form.note='';ui.form.dur='';ui.form.dt=0;
@@ -1043,7 +1046,7 @@ function addShot(made){
   s.shots.push(h);
   s.lastTick=Date.now();ui.flash=made?'ok':'ko';
   buzz(made?25:[18,30,18]);save();wake();refresh();
-  if(ce&&made&&exStats(s,ei).m===ce.target)notifyReached(s);
+  if(ce&&(made||ce.shoot)&&exVal(ce,exStats(s,ei))===ce.target)notifyReached(s);
   if(!ce&&s.goal&&(made||s.goal.mode==='t')&&goalCount(s)===s.goal.n){beep('reach');speak('Objectif atteint. Bravo.');toast('🎯 Objectif atteint !')}
 }
 /* Avec un programme, « annuler » ne touche que les tirs de l'exercice en cours, jamais ceux d'un exercice précédent. */
@@ -1143,6 +1146,50 @@ function goalBar(s){
   if(!s.goal||s.plan)return '';const v=goalCount(s),n=s.goal.n;
   return `<div class="card" style="text-align:center"><b>🎯 ${s.goal.mode==='m'?'En marquer':'En tirer'} ${n}</b><div style="font-size:34px;font-weight:800">${v} / ${n}</div><div class="mut small">${v>=n?'Objectif atteint ✓':'Encore '+(n-v)}</div></div>`;
 }
+/* ========== Finitions, records, point faible, routines, carte 3D ========== */
+const FINS=['Layup','Euro step','Floater','Reverse','Finger roll','Hop step','Power layup'];
+function finTxt(e,sep){const x=[e.fin,e.hand,e.side].filter(Boolean).join(' · ');return x&&sep?x+' · ':x}
+function exVal(e,t){return e.row?t.run:e.shoot?t.n:t.m}
+function finSel(a,o){const f=(k,l,v)=>`<label class="fld"><span>${l}</span><select ${a} data-k="${k}"><option value="">—</option>${v.map(x=>`<option${o[k]===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
+  return f('fin','Finition',FINS.concat(db.fins||[]))+f('hand','Main',['Main droite','Main gauche'])+f('side','Côté',['Côté droit','Côté gauche','Face'])+'<button class="btn block" data-dr="fin">＋ Ajouter une finition</button>'}
+function newPlan(name,ex){db.plans.push({id:uid(),name,ex});save();ui.form.plan=db.plans[db.plans.length-1].id;ui.form.kind='training';ui.tab='saisie';refresh()}
+function weakPlan(){
+  const a=agg(shotsOf(db.sessions,'all'),x=>x.z||'none');
+  const z=Object.keys(a).filter(k=>k!=='none'&&k!=='ft'&&a[k].n>=5).sort((x,y)=>a[x].m/a[x].n-a[y].m/a[y].n).slice(0,3);
+  if(!z.length){toast('Il faut au moins 5 tirs sur une zone');return}
+  newPlan('Point faible '+fmtDate(todayISO()),z.map(k=>({zone:k,ty:defTypeForZone(k),sit:'',target:10,shoot:true,name:''})));
+}
+function recs(){const r={row:0,pc:0,max:0};for(const s of db.sessions){if(s.status!=='done')continue;let run=0;for(const h of s.shots){run=sumShots([h])?run+1:0;r.row=Math.max(r.row,run)}const n=s.shots.length;r.max=Math.max(r.max,n);if(n>=10)r.pc=Math.max(r.pc,Math.round(100*sumShots(s.shots)/n))}return r}
+function streak(){const D=new Set(db.sessions.filter(s=>s.shots.length).map(s=>s.date).concat((db.dlog||[]).filter(x=>x.pid===db.pid).map(x=>x.d)));const d=new Date();if(!D.has(isoOf(d)))d.setDate(d.getDate()-1);let n=0;while(D.has(isoOf(d))){n++;d.setDate(d.getDate()-1)}return n}
+const recCard=()=>{const r=recs();return `<div class="card"><b>🔥 ${streak()} jour(s) d’affilée</b><p class="small" style="margin:8px 0">🏆 Série : ${r.row} · Réussite : ${r.pc} % · Plus grosse séance : ${r.max} tirs</p><button class="btn block" data-dr="weak">🎯 Travailler mon point faible</button><button class="btn block" data-dr="ft">😤 Lancers francs : 5 d’affilée</button></div>`};
+function heat3d(){
+  const sh=shotsOf(db.sessions,'all');if(!sh.length)return '';
+  const a=agg(sh,x=>x.z||'none');const max=Math.max(1,...Object.keys(a).filter(k=>k!=='none').map(k=>a[k].n));
+  const bars=Object.keys(a).filter(k=>a[k].n&&(LBL[k]||k==='ft')).map(k=>{const L=LBL[k]||[150,96],p=pct(a[k].m,a[k].n);return `<i style="left:${L[0]/3}%;top:${(L[1]-6)/2.1}%;height:${14+60*a[k].n/max}px;background:${heatGlow(p).c}"><b>${Math.round(p)}%</b></i>`}).join('');
+  return `<div class="h3d"><div class="plane">${heatCard('Carte de chaleur 3D',sh)}</div><div class="bars">${bars}</div></div>`;
+}
+let h3x=null,h3a=0;
+document.addEventListener('pointerdown',e=>{h3x=e.target.closest('.h3d')?e.clientX:null});
+document.addEventListener('pointerup',()=>h3x=null);document.addEventListener('pointercancel',()=>h3x=null);
+document.addEventListener('pointermove',e=>{if(h3x===null)return;h3a=Math.max(-45,Math.min(45,h3a+(e.clientX-h3x)/3));h3x=e.clientX;document.documentElement.style.setProperty('--rz',h3a+'deg')});
+const _fin=finishS;finishS=function(){const b=recs();_fin.apply(this,arguments);const n=recs();if((b.row&&n.row>b.row)||(b.pc&&n.pc>b.pc)||(b.max&&n.max>b.max)){toast('🏆 Nouveau record ! 🎉');speak('Nouveau record')}};
+const routines=()=>db.routines||(db.routines=[]);
+const _vd=viewDribble;viewDribble=()=>_vd()+`<h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
+let drPlan='';
+const _drs=drStop;drStop=function(end){const p=drPlan;drPlan='';_drs(end);if(end&&p&&planById(p)){ui.form.plan=p;ui.form.kind='training';ui.tab='saisie';refresh();toast('Place aux tirs : touche Commencer')}};
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-dr]');if(!b)return;const a=b.dataset.dr,i=+b.dataset.i;
+  if(a==='weak')weakPlan();
+  else if(a==='ft')newPlan('Lancers francs sous pression',[{zone:'ft',ty:defTypeForZone('ft'),sit:'',target:5,row:true,name:''}]);
+  else if(a==='fin'){const n=(prompt('Nom de la finition')||'').trim();if(n){(db.fins=db.fins||[]).push(n);save();refresh();if(typeof renderSheets==='function')renderSheets()}}
+  else if(a==='radd'){const n=(prompt('Nom de la routine')||'').trim();if(!n)return;
+    const x=prompt('Numéros des exercices, dans l’ordre (ex. 1,3,3)\n'+drills().map((e,k)=>(k+1)+'. '+e.n).join('\n'))||'';
+    const ids=x.split(/\D+/).map(k=>(drills()[k-1]||{}).id).filter(Boolean);if(!ids.length)return;
+    const p=db.plans.length?prompt('Programme de tirs à la suite (0 = aucun)\n'+db.plans.map((e,k)=>(k+1)+'. '+e.name).join('\n'),'0'):0;
+    routines().push({n,ids,plan:(db.plans[p-1]||{}).id||''});save();refresh()}
+  else if(a==='rgo'){const r=routines()[i];drPlan=r.plan;drStart(r.ids.map(id=>drills().find(e=>e.id===id)).filter(Boolean))}
+  else if(a==='rdel'){if(confirm('Supprimer cette routine ?')){routines().splice(i,1);save();refresh()}}
+});
 function finishS(){
   const s=active();if(!s)return;
   if(!s.shots.length){if(confirm('Aucun tir enregistré. Supprimer cette session ?')){db.sessions=db.sessions.filter(x=>x!==s);db.activeId=null;save();release();refresh();toast('Session supprimée')}return}
@@ -1253,7 +1300,7 @@ function startView(){
       <datalist id="exl">${ex.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
       <label class="fld"><span>Durée en minutes (optionnel)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="dur" value="${esc(f.dur)}" placeholder="Sinon : chronomètre"></label>
       <label class="fld"><span>Type de tir de l'exercice (optionnel)</span><select data-c="form" data-k="defType"><option value="">Non précisé</option>${types}</select></label>`}`}
-    <label class="fld"><span>Objectif de la séance</span><select data-c="form" data-k="gmode"><option value="">Libre</option><option value="m"${f.gmode==='m'?' selected':''}>En marquer</option><option value="t"${f.gmode==='t'?' selected':''}>En tirer</option></select></label>
+    ${finSel('data-c="form"',f)}<label class="fld"><span>Objectif de la séance</span><select data-c="form" data-k="gmode"><option value="">Libre</option><option value="m"${f.gmode==='m'?' selected':''}>En marquer</option><option value="t"${f.gmode==='t'?' selected':''}>En tirer</option></select></label>
     <label class="fld"><span>Combien ? (si objectif)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="gn" value="${esc(f.gn||10)}"></label>
     <label class="fld"><span>Note (optionnel)</span><textarea data-c="form" data-k="note" rows="2">${esc(f.note)}</textarea></label>
     <label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${db.settings.detailed?'checked':''}><i></i></span></label>
@@ -1404,7 +1451,7 @@ function viewHome(){
   if(s){const sn=s.shots.length,sm=sumShots(s.shots);
     h+=`<button class="scard live" data-a="tab" data-v="saisie"><div class="l1"><span class="t">${s.status==='paused'?'⏸ Session en pause':'● Session en cours'}</span><span class="sc">${sm}/${sn} · ${fmtPct(sm,sn)}</span></div><div class="s">${esc(titleOf(s))} · touchez pour continuer</div></button>`;
   }else h+=`<button class="btn pri block xl" style="margin:0 0 12px" data-a="tab" data-v="saisie">▶ Nouvelle session</button>`;
-  h+=bkCard()+wkCard()+wxHomeCard();
+  h+=bkCard()+wkCard()+heat3d()+recCard()+wxHomeCard();
   if(!n)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé apparaîtra ici, et votre carte de chaleur dans Suivi → Statistiques.</div>`+homeGoals();
   const w1=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(6)),'all'),w0=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(13)&&x.date<cutoffISO(6)),'all');
   let delta='';
@@ -1536,7 +1583,7 @@ function sheetHTML(o){
       <label class="fld"><span>Type de tir</span><select data-c="pe" data-i="${i}" data-k="ty">${typeOpts(e)}</select></label>
       <label class="fld"><span>Situation de tir (optionnel)</span><select data-c="pe" data-i="${i}" data-k="sit"><option value="">Non précisée</option>${Object.keys(SITS).map(k=>`<option value="${k}"${e.sit===k?' selected':''}>${SITS[k]}</option>`).join('')}</select></label>
       <label class="fld"><span>Nombre de paniers à réussir</span><input type="number" inputmode="numeric" min="1" max="999" data-c="pe" data-i="${i}" data-k="target" value="${esc(e.target)}"></label>
-      <label class="row small" style="margin:4px 0 10px"><span>🔁 D’affilée, sans rater <span class="mut">(ex. 2 d’affilée au lieu de 2 au total)</span></span><span class="sw"><input type="checkbox" data-c="pe" data-i="${i}" data-k="row"${e.row?' checked':''}><i></i></span></label>
+      ${finSel(`data-c="pe" data-i="${i}"`,e)}<label class="row small" style="margin:8px 0"><span>🏀 Compter les tirs tentés (ex. en tirer 10)</span><span class="sw"><input type="checkbox" data-c="pe" data-i="${i}" data-k="shoot"${e.shoot?' checked':''}><i></i></span></label><label class="row small" style="margin:4px 0 10px"><span>🔁 D’affilée, sans rater <span class="mut">(ex. 2 d’affilée au lieu de 2 au total)</span></span><span class="sw"><input type="checkbox" data-c="pe" data-i="${i}" data-k="row"${e.row?' checked':''}><i></i></span></label>
       <label class="fld"><span>Nom (optionnel)</span><input type="text" data-c="pe" data-i="${i}" data-k="name" value="${esc(e.name)}" placeholder="Sinon : nom de la zone" autocomplete="off"></label></div>`).join('');
     return `<div class="ph"><h2>${d.id?'Modifier le programme':'Nouveau programme'}</h2>${closeBtn()}</div>
     <div class="card"><label class="fld" style="margin:0"><span>Nom du programme</span><input type="text" data-c="pf" data-k="name" value="${esc(d.name)}" placeholder="Ex : Tour des 3 points" autocomplete="off"></label></div>
@@ -2584,11 +2631,11 @@ function plDelete(){
 }
 function plRow(){
   plEnsure();
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${db.players.map(p=>`<button class="btn${p.id===db.pid?' pri':''}" data-a="plsw" data-id="${esc(p.id)}">👤 ${esc(p.name)}</button>`).join('')}<button class="btn" data-a="plnew" aria-label="Ajouter un joueur">＋</button><button class="btn" data-a="plren" aria-label="Renommer le joueur actif">✎</button>${db.players.length>1?'<button class="btn" data-a="pldel" aria-label="Supprimer le joueur actif">🗑</button>':''}</div>`;
+  return db.players.length>1?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px">${db.players.map(p=>`<button class="btn${p.id===db.pid?' pri':''}" data-a="plsw" data-id="${esc(p.id)}">👤 ${esc(p.name)}</button>`).join('')}</div>`:'';
 }
 function plManage(){
   plEnsure();
-  return `<div class="card"><h3>👥 Joueurs</h3><p class="mut small" style="margin:0 0 8px">Chaque joueur a son propre historique et ses statistiques. Joueur actif : <b>${esc(plName(db.pid))}</b>. Changez de joueur depuis l’accueil.</p><button class="btn block" data-a="plren">✎ Renommer ${esc(plName(db.pid))}</button><button class="btn block" data-a="plnew">＋ Ajouter un joueur</button>${db.players.length>1?`<button class="btn block danger" data-a="pldel">Supprimer ${esc(plName(db.pid))}</button>`:''}</div>`;
+  return `<div class="card"><h3>👥 Joueurs</h3><p class="mut small" style="margin:0 0 8px">Chaque joueur a son propre historique et ses statistiques. Joueur actif : <b>${esc(plName(db.pid))}</b>. Changez de joueur depuis l’accueil.</p><button class="btn block" data-a="plren">✎ Renommer ${esc(plName(db.pid))}</button>${db.players.length>1?`<button class="btn block danger" data-a="pldel">Supprimer ${esc(plName(db.pid))}</button>`:''}</div>`;
 }
 const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+tnDue()+_vhome()};
 const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+progCard()};
@@ -2668,7 +2715,7 @@ function importCSV(text){
     if(kind==='programme'){
       try{const p=JSON.parse(get(r,'programme_json'));
         if(p&&p.id&&Array.isArray(p.ex)&&p.ex.length){
-          const q={id:String(p.id),name:String(p.name||'Programme'),ex:p.ex.map(e=>({zone:ZONES[e.zone]?e.zone:'',ty:TYPES[e.ty]?e.ty:'',sit:SITS[e.sit]?e.sit:'',target:Math.max(1,parseInt(e.target,10)||1),row:!!e.row,name:String(e.name||'')}))};
+          const q={id:String(p.id),name:String(p.name||'Programme'),ex:p.ex.map(e=>({zone:ZONES[e.zone]?e.zone:'',ty:TYPES[e.ty]?e.ty:'',sit:SITS[e.sit]?e.sit:'',target:Math.max(1,parseInt(e.target,10)||1),row:!!e.row,shoot:!!e.shoot,fin:e.fin||'',hand:e.hand||'',side:e.side||'',name:String(e.name||'')}))};
           db.plans=db.plans.filter(x=>x.id!==q.id);db.plans.push(q);nProg++}}catch(e){}
       continue;
     }
@@ -2800,7 +2847,7 @@ const A={
   'plan-tpl'(){const d=topSheet().d;if(!d.name)d.name='Tour des 3 points';
     d.ex=['corner_l','wing_l','axis','wing_r','corner_r'].map(z=>({zone:z,ty:'3',sit:'',target:10,name:''})).concat([{zone:'ft',ty:'ft',sit:'',target:10,name:''}]);renderSheets()},
   'plan-save'(){const d=topSheet().d;
-    const ex=d.ex.map(e=>({zone:e.zone||'',ty:e.ty||'',sit:SITS[e.sit]?e.sit:'',target:parseInt(e.target,10)||0,row:!!e.row,name:String(e.name||'').trim()})).filter(e=>e.target>0);
+    const ex=d.ex.map(e=>({zone:e.zone||'',ty:e.ty||'',sit:SITS[e.sit]?e.sit:'',target:parseInt(e.target,10)||0,row:!!e.row,shoot:!!e.shoot,fin:e.fin||'',hand:e.hand||'',side:e.side||'',name:String(e.name||'').trim()})).filter(e=>e.target>0);
     if(!ex.length){toast('Ajoutez au moins un exercice avec un nombre de paniers à réussir');return}
     const p={id:d.id||uid(),name:String(d.name||'').trim()||'Programme',ex};
     const i=db.plans.findIndex(x=>x.id===p.id);if(i>=0)db.plans[i]=p;else db.plans.push(p);
@@ -2847,7 +2894,7 @@ const C={
     if(k==='vcont'||k==='vint'){stopVoice();if(ui.vtest&&ui.vtest.on){const v=ui.vtest;if(v.rec){try{v.rec.onend=null;v.rec.abort()}catch(e){}v.rec=null}vtLog('réglage modifié : continu='+(db.settings.vcont!==false)+' provisoires='+(db.settings.vint!==false));vtSession()}}unlockAudio();fixSel();save();refresh()},
   form(el){ui.form[el.dataset.k]=el.value;if(el.dataset.k==='date')ui.form.dt=1;if(el.dataset.k==='plan')refresh()},
   pf(el){const o=topSheet();if(o&&o.d)o.d[el.dataset.k]=el.value},
-  pe(el){const o=topSheet();if(!o||!o.d)return;const e=o.d.ex[+el.dataset.i],k=el.dataset.k;if(!e)return;if(k==='row'){e.row=el.checked;return}
+  pe(el){const o=topSheet();if(!o||!o.d)return;const e=o.d.ex[+el.dataset.i],k=el.dataset.k;if(!e)return;if(k==='row'||k==='shoot'){e[k]=el.checked;return}
     e[k]=el.value;
     if(k==='zone'){const t=defTypeForZone(el.value);if(t)e.ty=t;renderSheets()}},
   sf(el){const s=sessById(el.dataset.id);if(!s)return;const k=el.dataset.k;let v=el.value;
