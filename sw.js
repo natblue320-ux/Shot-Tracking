@@ -1,6 +1,6 @@
 /* Service worker : fonctionnement hors ligne.
    Stratégie : on sert le cache tout de suite et on le met à jour en arrière-plan. */
-const V = 'mes-tirs-v67';
+const V = 'mes-tirs-v69';
 const KEEP = 'mes-tirs-lourds-v1'; /* moteur vocal + modèle téléchargés : conservés d'une version à l'autre */
 const MOTEUR = 'mes-tirs-moteur-v1';
 const VOSK = './vosk-moteur-1.js'; /* gros fichier : téléchargé une seule fois */

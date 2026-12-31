@@ -431,14 +431,23 @@ body::before{will-change:auto!important}
 #drp button{min-height:52px;padding:0 18px;border-radius:26px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:16px}
 </style>
 <style>.h3d{position:relative;perspective:900px;margin:0 0 70px;touch-action:pan-y}.h3d .plane,.h3d .bars{transform:rotateX(42deg) rotateZ(var(--rz,0deg));transform-style:preserve-3d}.h3d .bars{position:absolute;left:14px;right:14px;top:48px;aspect-ratio:300/210;pointer-events:none}.h3d .bars i{position:absolute;width:14px;margin-left:-7px;transform-origin:bottom;translate:0 -100%;transform:rotateX(-90deg);border-radius:6px 6px 0 0;box-shadow:inset -5px 0 #0003}.h3d .bars b{position:absolute;bottom:100%;left:-10px;font-size:11px;font-style:normal}
-#spl{position:fixed;inset:0;z-index:2000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:800;animation:splo .3s 1.4s forwards}#spl span{font-size:80px;animation:bnc .5s ease-in infinite alternate}@keyframes bnc{from{transform:translateY(-50px) rotate(0)}to{transform:translateY(10px) rotate(120deg) scale(1.1,.85)}}@keyframes splo{to{opacity:0;visibility:hidden}}</style>
+#spl{position:fixed;inset:0;z-index:2000;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;font-weight:800;animation:splo .4s 2.4s forwards}#spl span{font-size:80px;animation:bnc .5s ease-in infinite alternate}@keyframes bnc{from{transform:translateY(-50px) rotate(0)}to{transform:translateY(10px) rotate(120deg) scale(1.1,.85)}}@keyframes splo{to{opacity:0;visibility:hidden}}</style>
+<style>#spl{background:radial-gradient(circle at 50% 40%,#7c2d12,#0b0b0f 70%)}#spl{letter-spacing:1px}#spl u{width:180px;height:6px;border-radius:3px;background:#fff2;margin:22px 0 8px;overflow:hidden;animation:up .6s both}#spl u i{display:block;height:100%;background:linear-gradient(90deg,#fb923c,#fde047);animation:load 2.3s ease-in-out both}#spl small{font-size:12px;opacity:.6}@keyframes load{from{width:0}to{width:100%}}@keyframes up{from{opacity:0;transform:translateY(20px)}}
+.fab{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;width:68px;height:68px;border:0;border-radius:20px;background:linear-gradient(135deg,#fb923c,#c2410c);color:#fff;font-size:28px;line-height:1;box-shadow:0 8px 22px #c2410c77}.fab small{display:block;font-size:10px}
+.flm{position:relative;width:88px;height:96px;margin:0 auto;text-align:center}.flm span{font-size:80px;line-height:96px}.flm b{position:absolute;left:0;right:0;top:46px;font-size:22px;color:#fff;text-shadow:0 1px 4px #000}
+.rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.rings svg{width:100%;max-width:92px}.rings circle{fill:none;stroke:#8884;stroke-width:3}.rings .v{stroke:#ea580c;stroke-linecap:round}.rings text{font-size:8px;font-weight:800;text-anchor:middle;fill:currentColor}.rings span,.rings em{display:block;font-size:12px}
+.h3d{touch-action:auto;filter:drop-shadow(0 18px 16px #0007)}.h3d .bars i{box-shadow:inset -5px 0 #0004,0 0 14px #0006}</style>
+<style>.fab{right:auto;left:12px}.fab[hidden]{display:none}#main{padding-bottom:90px}
+button.flm{width:40px;height:44px;border:0;background:none;padding:0;flex:none}button.flm span{display:block;font-size:36px;line-height:44px}button.flm b{top:17px;font-size:13px;line-height:20px}
+#fld{position:fixed;inset:0;z-index:900;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px}#fld .card{width:100%;max-width:340px;background:#fff;color:#111}#fld .mut{color:#555}</style>
 </head>
-<body><div id="spl" onclick="this.remove()"><span>🏀</span>Mes tirs</div><script>setTimeout(()=>{const x=document.getElementById('spl');if(x)x.remove()},1700)</script>
+<body><div id="spl" onclick="this.remove()"><span>🏀</span>Mes tirs<u><i></i></u><small>Chargement…</small></div><script>setTimeout(()=>{const x=document.getElementById('spl');if(x)x.remove()},2900)</script>
 <div id="app">
   <main id="main"></main>
   <div id="topbar"><header id="hdr"></header><section id="live" hidden></section></div>
   <div id="bottombar">
     <div id="actions" hidden></div>
+    <button class="fab" data-a="tab" data-v="saisie" aria-label="Nouvelle session">＋<small>Session</small></button>
     <nav id="nav" aria-label="Navigation">
       <button data-a="tab" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Accueil</button>
       <button data-a="tab" data-v="saisie"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/></svg>Tirs</button>
@@ -542,7 +551,7 @@ const RX_UN=/^(annule|annuler|annulee|corrige|corriger|erreur)$/;
 const tokensOf=t=>normTxt(t).split(/\s+/).filter(Boolean).flatMap(w=>{const m=w.match(/^(oui|non|nan)\1+$/);return m?Array(w.length/m[1].length).fill(m[1]):[w]});
 const cmdOf=w=>RX_OK.test(w)?'ok':RX_KO.test(w)?'ko':RX_YES.test(w)?'yes':RX_NO.test(w)?'no':RX_UN.test(w)?'un':RX_NX.test(w)?'nx':null;
 function voiceCmds(text){return tokensOf(text).map(cmdOf).filter(Boolean)}
-const voiceWanted=()=>!!((SR||vkOn())&&db.settings.voice&&active()&&!speaking&&!(ui.vtest&&ui.vtest.on));
+const voiceWanted=()=>!!((SR||vkOn())&&(ui.game||db.settings.voice&&active())&&!speaking&&!(ui.vtest&&ui.vtest.on));
 function unlockAudio(){
   vkUnlock();
   if(!db.settings.beep||!db.settings.voice)return;
@@ -639,7 +648,7 @@ function syncVoice(){
   if(vkOn()){
     if(rec)stopVoice();
     if(voiceWanted()){if(VK.on||VK.starting)vkGate(true);else vkStart()}
-    else if(speaking&&db.settings.voice&&active()&&(VK.on||VK.starting))vkGate(false);
+    else if(speaking&&(ui.game||db.settings.voice&&active())&&(VK.on||VK.starting))vkGate(false);
     else if(VK.on||VK.starting)vkStop();
     return;
   }
@@ -1030,7 +1039,7 @@ function startSession(){
   if(pl){s.plan={pid:pl.id,name:pl.name,idx:0,ex:JSON.parse(JSON.stringify(pl.ex))};s.ex=pl.name;s.defType=null;s.durMin=null}
   if(f.gmode&&!s.plan)s.goal={mode:f.gmode,n:Math.max(1,parseInt(f.gn,10)||10)};
   if(!s.plan&&finTxt(f))s.ex=[s.ex,finTxt(f)].filter(Boolean).join(' · ');
-  preSet(s,f);
+  preSet(s,f);dropTmp();
   db.sessions.push(s);db.activeId=s.id;
   if(s.defType){applyType(db.sel,s.defType,false)}
   ui.form.opp='';ui.form.place='';ui.form.note='';ui.form.dur='';ui.form.dt=0;
@@ -1154,7 +1163,8 @@ function finTxt(e,sep){const x=[e.fin,e.hand,e.side].filter(Boolean).join(' · '
 function exVal(e,t){return e.row?t.run:e.shoot?t.n:t.m}
 function finSel(a,o){const f=(k,l,v)=>`<label class="fld"><span>${l}</span><select ${a} data-k="${k}"><option value="">—</option>${v.map(x=>`<option${o[k]===x?' selected':''}>${esc(x)}</option>`).join('')}</select></label>`;
   return f('fin','Finition',FINS.concat(db.fins||[]))+f('hand','Main',['Main droite','Main gauche'])+f('side','Côté',['Côté droit','Côté gauche','Face'])+'<button class="btn block" data-dr="fin">＋ Ajouter une finition</button>'}
-function newPlan(name,ex){db.plans.push({id:uid(),name,ex});save();ui.form.plan=db.plans[db.plans.length-1].id;ui.form.kind='training';ui.tab='saisie';refresh()}
+function newPlan(name,ex){dropTmp();db.plans.push({id:uid(),name,ex,tmp:true});save();ui.form.plan=db.plans[db.plans.length-1].id;ui.form.kind='training';ui.tab='saisie';refresh()}
+function dropTmp(){if(db.plans.some(p=>p.tmp)){db.plans=db.plans.filter(p=>!p.tmp);ui.form.plan='';save()}}
 function weakPlan(){
   const a=agg(shotsOf(db.sessions,'all'),x=>x.z||'none');
   const z=Object.keys(a).filter(k=>k!=='none'&&k!=='ft'&&a[k].n>=5).sort((x,y)=>a[x].m/a[x].n-a[y].m/a[y].n).slice(0,3);
@@ -1163,20 +1173,17 @@ function weakPlan(){
 }
 function recs(){const r={row:0,pc:0,max:0};for(const s of db.sessions){if(s.status!=='done')continue;let run=0;for(const h of s.shots){run=sumShots([h])?run+1:0;r.row=Math.max(r.row,run)}const n=s.shots.length;r.max=Math.max(r.max,n);if(n>=10)r.pc=Math.max(r.pc,Math.round(100*sumShots(s.shots)/n))}return r}
 function streak(){const D=new Set(db.sessions.filter(s=>s.shots.length).map(s=>s.date).concat((db.dlog||[]).filter(x=>x.pid===db.pid).map(x=>x.d)));const d=new Date();if(!D.has(isoOf(d)))d.setDate(d.getDate()-1);let n=0;while(D.has(isoOf(d))){n++;d.setDate(d.getDate()-1)}return n}
-const recCard=()=>{const r=recs();return `<div class="card"><b>🔥 ${streak()} jour(s) d’affilée</b><p class="small" style="margin:8px 0">🏆 Série : ${r.row} · Réussite : ${r.pc} % · Plus grosse séance : ${r.max} tirs</p><button class="btn block" data-dr="weak">🎯 Travailler mon point faible</button><button class="btn block" data-dr="ft">😤 Lancers francs : 5 d’affilée</button></div>`};
+const flame=n=>`<div class="flm" style="filter:${n?`saturate(${Math.min(2,.6+n/7)}) drop-shadow(0 0 ${Math.min(26,4+n*2)}px #ff6a00)`:'grayscale(1) opacity(.5)'}" aria-label="${n} jours d’affilée"><span>🔥</span><b>${n}</b></div>`;
+const recCard=()=>{const r=recs();return `<div class="card"><b>🏆 Records</b><p class="small" style="margin:8px 0">🏆 Série : ${r.row} · Réussite : ${r.pc} % · Plus grosse séance : ${r.max} tirs</p><button class="btn block" data-dr="weak">🎯 Travailler mon point faible</button><button class="btn block" data-dr="ft">😤 Lancers francs : 5 d’affilée</button></div>`};
 function heat3d(){
   const sh=shotsOf(db.sessions,'all');if(!sh.length)return '';
   const a=agg(sh,x=>x.z||'none');const max=Math.max(1,...Object.keys(a).filter(k=>k!=='none').map(k=>a[k].n));
   const bars=Object.keys(a).filter(k=>a[k].n&&(LBL[k]||k==='ft')).map(k=>{const L=LBL[k]||[150,96],p=pct(a[k].m,a[k].n);return `<i style="left:${L[0]/3}%;top:${(L[1]-6)/2.1}%;height:${14+60*a[k].n/max}px;background:${heatGlow(p).c}"><b>${Math.round(p)}%</b></i>`}).join('');
   return `<div class="h3d"><div class="plane">${heatCard('Carte de chaleur 3D',sh)}</div><div class="bars">${bars}</div></div>`;
 }
-let h3x=null,h3a=0;
-document.addEventListener('pointerdown',e=>{h3x=e.target.closest('.h3d')?e.clientX:null});
-document.addEventListener('pointerup',()=>h3x=null);document.addEventListener('pointercancel',()=>h3x=null);
-document.addEventListener('pointermove',e=>{if(h3x===null)return;h3a=Math.max(-45,Math.min(45,h3a+(e.clientX-h3x)/3));h3x=e.clientX;document.documentElement.style.setProperty('--rz',h3a+'deg')});
 const _fin=finishS;finishS=function(){const b=recs();_fin.apply(this,arguments);const n=recs();if((b.row&&n.row>b.row)||(b.pc&&n.pc>b.pc)||(b.max&&n.max>b.max)){toast('🏆 Nouveau record ! 🎉');speak('Nouveau record')}};
 const routines=()=>db.routines||(db.routines=[]);
-const _vd=viewDribble;viewDribble=()=>_vd()+`<button class="btn block" data-gm="react">🎲 Dribble réaction (1 min)</button><h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
+const _vd=viewDribble;viewDribble=()=>_vd()+`<button class="btn block" data-gm="react">🎲 Dribble réaction</button><h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
 let drPlan='';
 const _drs=drStop;drStop=function(end){const p=drPlan;drPlan='';_drs(end);if(end&&p&&planById(p)){ui.form.plan=p;ui.form.kind='training';ui.tab='saisie';refresh();toast('Place aux tirs : touche Commencer')}};
 document.addEventListener('click',ev=>{
@@ -1200,10 +1207,10 @@ const rate=a=>Math.round(100*sumShots(a)/a.length)+' % ('+sumShots(a)+'/'+a.leng
 function finStats(){
   const g={},all=FINS.concat(db.fins||[]);
   for(const s of db.sessions)for(const h of s.shots){
-    const e=s.plan?s.plan.ex[h.e]||{}:{fin:all.find(f=>(s.ex||'').includes(f)),hand:['Main droite','Main gauche'].find(f=>(s.ex||'').includes(f))};
-    if(e.fin){const k=e.fin+(e.hand?' · '+e.hand:'');(g[k]=g[k]||[]).push(h)}
+    const e=s.plan?s.plan.ex[h.e]||{}:{fin:all.find(f=>(s.ex||'').includes(f)),hand:['Main droite','Main gauche'].find(f=>(s.ex||'').includes(f)),side:['Côté droit','Côté gauche','Face'].find(f=>(s.ex||'').includes(f))};
+    if(e.fin){const k=finTxt(e);(g[k]=g[k]||[]).push(h)}
   }
-  return Object.keys(g).sort().map(k=>line(k,rate(g[k]))).join('')||'<p class="mut small">Choisis une finition dans un exercice pour voir ta réussite.</p>';
+  return Object.keys(g).sort().map(k=>line(k,lvl(g[k],0)+' · '+rate(g[k]))).join('')||'<p class="mut small">Choisis une finition dans un exercice pour voir ta réussite.</p>';
 }
 function curve(){
   const z=ui.cz||'';let rows='';
@@ -1223,36 +1230,64 @@ function badges(){
   let best=0,run=0,prev=0;for(const d of D){const t=Date.parse(d);run=t-prev===864e5?run+1:1;prev=t;best=Math.max(best,run)}
   return [['100 tirs',n>=100],['500 tirs',n>=500],['1 000 tirs',n>=1000],['3 jours d’affilée',best>=3],['7 jours d’affilée',best>=7],['1 h de dribble',m>=60]].map(([t,ok])=>line(t,ok?'🏅':'🔒')).join('');
 }
-const viewBilan=()=>[['📅 Ma semaine',weekSum()],['🏀 Finitions, main droite et gauche',finStats()],['📈 Progrès par semaine',curve()],['⭐ Niveaux par zone',levels()],['↔️ Mes ratés',missStats()],['🆚 Entraînement → match',vsStats()],['🎖 Badges',badges()],['🩺 Réussite selon la forme',formStats()]].map(([t,h])=>`<div class="card"><b>${t}</b>${h}</div>`).join('');
+const viewBilan=()=>wkCard()+[['📅 Ma semaine',weekSum()],['🏀 Finitions, main droite et gauche',finStats()],['📈 Progrès par semaine',curve()],['⭐ Niveaux par zone',levels()],['↔️ Mes ratés',missStats()],['🆚 Entraînement → match',vsStats()],['🎖 Badges',badges()],['🩺 Réussite selon la forme',formStats()]].map(([t,h])=>`<div class="card"><b>${t}</b>${h}</div>`).join('');
 const WORLD='Autour du monde';
 function worldBest(){const t=db.sessions.filter(s=>s.status==='done'&&s.plan&&s.plan.name===WORLD&&s.plan.ex.every((e,i)=>exStats(s,i).m>=1)).map(s=>Math.round(s.elapsed/1000));return t.length?mmss(Math.min(...t)):'—'}
 const ttBest=()=>(db.tt||{})[db.pid]||0;
-const gameCard=()=>`<div class="card"><b>🎮 Défis</b><button class="btn block" data-y="clutch">🚨 Fin de match (réussis : ${clScore()})</button><button class="btn block" data-x="ft">🧘 Routine du lancer franc</button><button class="btn block" data-gm="world">🌍 Autour du monde (record : ${worldBest()})</button><button class="btn block" data-gm="tt">⏱ 1 minute (record : ${ttBest()})</button></div>`;
+const gameCard=()=>`<div class="card"><b>🎮 Défis</b><button class="btn block" data-y="clutch">🚨 Fin de match (réussis : ${clScore()})</button><p class="mut small">Aujourd’hui : tirs à ${dayPts()} points. Dis « marqué » ou « raté ».</p><button class="btn block" data-gm="world">🌍 Autour du monde (record : ${worldBest()})</button><button class="btn block" data-gm="tt">⏱ 1 minute (record : ${ttBest()})</button></div>`;
 let GM=null;
 function gmStart(kind){
+  let min=1;
+  if(kind==='react'){min=parseFloat(String(prompt('Combien de minutes ?',3)||'').replace(',','.'));if(!(min>0))return;min=Math.min(30,min)}
   const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);
-  GM={kind,el,score:0,end:Date.now()+63000,next:0,move:'Prépare-toi',left:63};
-  speak('Prépare-toi');wake();gmDraw();GM.timer=setInterval(gmTick,200);
+  GM={kind,el,score:0,dur:Math.round(min*60),end:Date.now()+Math.round(min*60+3)*1000,next:0,ev:{t:'Prépare-toi'},k:0};
+  GM.left=GM.dur+3;voiceGame(true);speak(kind==='tt'?'Tirs à '+dayPts()+' points':'Prépare-toi');wake();gmDraw();GM.timer=setInterval(gmTick,200);
 }
-function gmDraw(){const g=GM,go=g.left<=60;
-  g.el.innerHTML=`<h2>${g.kind==='tt'?'Paniers en 1 minute':esc(g.move)}</h2><div class="drt">${go?g.left:g.left-60}</div>${g.kind==='tt'?`<div class="drt">${g.score}</div>`:''}<div class="drb">${g.kind==='tt'&&go?'<button data-gm="plus" style="min-height:120px;min-width:220px;font-size:28px">＋1 panier</button>':''}<button data-gm="quit">■ Arrêter</button></div>`}
+function gmDraw(){const g=GM,go=g.left<=g.dur,shoot=g.kind==='tt'&&go||g.ev.shoot;
+  g.el.innerHTML=`<h2>${g.kind==='tt'?'Paniers à '+dayPts()+' points':esc(g.ev.t)}</h2><div class="drt">${mmss(Math.max(0,go?g.left:g.left-g.dur))}</div>${g.kind==='tt'?`<div class="drt">${g.score}</div>`:''}<div class="drb">${shoot?'<button data-gm="plus">✓ Marqué</button><button data-gm="miss">✕ Raté</button>':''}<button data-gm="quit">■ Arrêter</button></div>`}
+function gmNext(){
+  const g=GM,now=Date.now(),k=++g.k;let say,dur=3000+Math.random()*1500;
+  if(k%6===0){const z=Object.values(ZONES).filter(x=>x!==ZONES.ft);say='Tire vite : '+z[Math.random()*z.length|0];g.ev={t:say,shoot:true};dur=9000}
+  else if(k%3===0){const a=3+(Math.random()*12|0),b=2+(Math.random()*9|0),o=Math.random()<.5;say=a+(o?' plus ':' fois ')+b;g.ev={t:a+(o?' + ':' × ')+b+' = ?',rep:o?a+b:a*b};dur=5500}
+  else{const M=['Crossover','Entre les jambes','Dans le dos','Spin','Hésitation'].filter(x=>x!==g.ev.t);say=M[Math.random()*M.length|0];g.ev={t:say}}
+  g.next=now+dur;speak(say);beep('next');gmDraw();
+}
 function gmTick(){
-  const g=GM,now=Date.now(),left=Math.ceil((g.end-now)/1000);
+  const g=GM,now=Date.now(),left=Math.ceil((g.end-now)/1000);wake();
   if(left<=0){gmStop(true);return}
-  if(g.kind==='react'&&left<=60&&now>=g.next){const M=['Crossover','Entre les jambes','Dans le dos','Spin','Hésitation'].filter(x=>x!==g.move);g.move=M[Math.floor(Math.random()*M.length)];g.next=now+2500+Math.random()*2000;speak(g.move);beep('next');g.left=0}
+  if(g.kind==='react'&&left<=g.dur){
+    if(g.ev.rep!==undefined&&now>g.next-1800){speak('Réponse '+g.ev.rep);g.ev={t:'= '+g.ev.rep};gmDraw()}
+    if(now>=g.next){g.left=left;gmNext()}
+  }
   if(left!==g.left){g.left=left;gmDraw()}
 }
+function gmShot(ok){
+  const g=GM;if(!g||!(g.kind==='tt'&&g.left<=g.dur||g.ev.shoot))return;
+  if(ok){g.score++;buzz(25)}
+  if(g.kind==='react')gmNext();else gmDraw();
+}
 function gmStop(end){
-  const g=GM;if(!g)return;clearInterval(g.timer);g.el.remove();GM=null;if(!db.activeId)release();
-  if(g.kind==='react'){const sec=Math.min(60,Math.round((Date.now()-g.end+63000)/1000)-3);if(sec>0)(db.dlog=db.dlog||[]).push({pid:db.pid,d:todayISO(),sec})}
+  const g=GM;if(!g)return;clearInterval(g.timer);g.el.remove();GM=null;voiceGame(false);if(!db.activeId)release();
+  if(g.kind==='react'){const sec=Math.min(g.dur,Math.round((Date.now()-g.end)/1000)+g.dur);if(sec>0)(db.dlog=db.dlog||[]).push({pid:db.pid,d:todayISO(),sec})}
   else if(end&&g.score>ttBest()){(db.tt=db.tt||{})[db.pid]=g.score;toast('🏆 Nouveau record : '+g.score);speak('Nouveau record')}
   if(end){beep('reach');speak('Terminé')}
   save();refresh();
 }
+const dayPts=()=>new Date().getDate()%2?3:2;
+function voiceGame(on){ui.game=on;syncVoice()}
+let heardAt=0;
+const _ov=onVoice;onVoice=function(e){
+  if(!ui.game)return _ov.apply(this,arguments);
+  for(let i=e.resultIndex||0;i<e.results.length;i++){
+    const t=String(e.results[i]&&e.results[i][0]&&e.results[i][0].transcript||'').toLowerCase();
+    const ok=/marqu|dedans|réussi/.test(t),ko=/raté|loupé/.test(t);
+    if((ok||ko)&&Date.now()-heardAt>1500){heardAt=Date.now();if(GM)gmShot(ok);else if(CL&&!CL.res)clEnd(ok)}
+  }
+};
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('[data-gm]');if(!b)return;const a=b.dataset.gm;
   if(a==='world')newPlan(WORLD,Object.keys(ZONES).filter(z=>z!=='ft').map(z=>({zone:z,ty:defTypeForZone(z),sit:'',target:1,name:''})));
-  else if(a==='plus'){GM.score++;buzz(25);gmDraw()}
+  else if(a==='plus'||a==='miss')gmShot(a==='plus');
   else if(a==='quit')gmStop(false);
   else gmStart(a);
 });
@@ -1313,10 +1348,10 @@ function dayPlan(n){
   newPlan('Programme du jour · '+fmtDate(todayISO()),ex);
 }
 const dayCard=()=>`<div class="card"><b>📋 Programme du jour</b><div class="seg s3" style="margin:8px 0 0"><button data-y="p3">15 min</button><button data-y="p5">30 min</button><button data-y="p7">45 min</button></div></div>`;
+const lvl=(a,bonus)=>a.length<5?'–':'Niv. '+(1+[30,40,50,60,70].filter(t=>100*sumShots(a)/a.length>=t+bonus).length);
 function levels(){
-  const S=db.sessions.slice().sort((a,b)=>a.createdAt-b.createdAt);
-  return Object.keys(ZONES).map(z=>{let l=1,ok=0;for(const s of S){const sh=s.shots.filter(h=>h.z===z);if(sh.length<5)continue;const goal=(z==='ft'?60:35)+5*(l-1);if(100*sumShots(sh)/sh.length>=goal&&++ok===3){l++;ok=0}}
-    return line(ZONES[z],'Niv. '+l+' · '+ok+'/3 à '+((z==='ft'?60:35)+5*(l-1))+' %')}).join('')+'<p class="mut small">Une séance compte à partir de 5 tirs sur la zone.</p>';
+  const all=db.sessions.flatMap(s=>s.shots);
+  return Object.keys(ZONES).map(z=>{const a=all.filter(h=>h.z===z);return line(ZONES[z],a.length?lvl(a,z==='ft'?20:0)+' · '+rate(a):'–')}).join('')+'<p class="mut small">Calculé sur toutes tes séances, à partir de 5 tirs.</p>';
 }
 const DIRS={c:'Court',l:'Long',g:'Gauche',d:'Droite'};
 function missRow(s){const h=s.shots[s.shots.length-1];if(!h||h.m)return '';
@@ -1328,16 +1363,16 @@ function vsStats(){
 }
 let CL=null;
 const clScore=()=>{const a=(db.clutch||[]).filter(x=>x.pid===db.pid);return a.filter(x=>x.ok).length+'/'+a.length};
-function clStop(){clearInterval(CL.timer);CL.el.remove();CL=null;if(!db.activeId)release();refresh()}
+function clStop(){clearInterval(CL.timer);CL.el.remove();CL=null;voiceGame(false);if(!db.activeId)release();refresh()}
 function clNew(){
-  const sec=[10,7,5,3][Math.random()*4|0],[txt,shot]=[['Mené d’un point','Tire à 2 points'],['Mené de 2 points','Égalise ou tire à 3 points'],['Mené de 3 points','Il faut un 3 points'],['Égalité','Marque pour gagner']][Math.random()*4|0];
-  Object.assign(CL,{sec,txt,shot,end:Date.now()+(sec+4)*1000,res:null,go:false,shown:null});speak(sec+' secondes. '+txt);clDraw();
+  const pts=dayPts(),sec=[10,7,5,3][Math.random()*4|0],[txt,shot]=[['Mené d’un point','Tire à '+pts+' points'],['Mené de 2 points','Tire à '+pts+' points'],['Égalité','Tire à '+pts+' points']][Math.random()*3|0];
+  Object.assign(CL,{sec,txt,shot,end:Date.now()+(sec+4)*1000,res:null,go:false,shown:null});speak(sec+' secondes. '+txt+'. '+shot);clDraw();
 }
 function clDraw(){const left=Math.ceil((CL.end-Date.now())/1000);CL.shown=left;
   CL.el.innerHTML=`<h2>${CL.txt}</h2><p>${CL.shot}</p><div class="drt">${CL.res||(left>CL.sec?'Prêt ?':Math.max(0,left))}</div><div class="drb">${CL.res?'<button data-y="next">Nouvelle situation</button>':'<button data-y="ok">✓ Marqué</button><button data-y="ko">✕ Raté</button>'}<button data-y="quit">■ Arrêter</button></div>`}
 function clEnd(ok){(db.clutch=db.clutch||[]).push({pid:db.pid,ok});save();CL.res=ok?'🏆':'✕';speak(ok?'Panier gagnant':'Raté');clDraw()}
 function clStart(){
-  const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);CL={el};wake();clNew();
+  const el=document.createElement('div');el.id='drp';el.className='work';document.body.appendChild(el);CL={el};voiceGame(true);wake();clNew();
   CL.timer=setInterval(()=>{if(CL.res||document.hidden)return;wake();const left=Math.ceil((CL.end-Date.now())/1000);
     if(!CL.go&&left<=CL.sec){CL.go=true;beep('reach')}
     if(left<=-2){clEnd(false);return} /* 2 s de marge pour toucher le bouton après le buzzer */
@@ -1349,6 +1384,18 @@ document.addEventListener('click',ev=>{
   else if(a[0]==='d'){const s=active(),h=s&&s.shots[s.shots.length-1];if(h){h.d=a[1];save();refresh()}}
   else if(a==='clutch')clStart();else if(a==='next')clNew();else if(a==='quit')clStop();else clEnd(a==='ok');
 });
+if(!db.settings.micV2){db.settings.micId='auto';db.settings.micV2=1;save()}
+/* ========== Flamme, défis dans Tirs, objectif dans Statistiques ========== */
+const flameBtn=()=>{const n=streak();return `<button data-fl="1" class="flm" style="margin:0 auto 0 6px;filter:${n?`saturate(${Math.min(2,.6+n/7)}) drop-shadow(0 0 ${Math.min(14,3+n)}px #ff6a00)`:'grayscale(1) opacity(.55)'}" aria-label="${n} jours d’affilée"><span>🔥</span><b>${n}</b></button>`};
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-fl]'))return;
+  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);const k=isoOf(d);const ok=db.sessions.some(s=>s.date===k&&s.shots.length)||myDrib().some(x=>x.d===k);return `<div>${ok?'🔥':'▫️'}<br><small>${'DLMMJVS'[d.getDay()]}</small></div>`}).join('');
+  const el=document.createElement('div');el.id='fld';el.onclick=ev=>{if(ev.target===el||ev.target.tagName==='BUTTON')el.remove()};
+  el.innerHTML=`<div class="card"><b>🔥 ${streak()} jour(s) d’affilée</b><div style="display:flex;justify-content:space-between;margin:14px 0;text-align:center">${days}</div><p class="small mut">Un jour compte dès que tu fais au moins un tir ou un exercice de dribble.</p><button class="btn block">Fermer</button></div>`;
+  document.body.appendChild(el);
+});
+const _sv=startView;startView=function(){return _sv.apply(this,arguments)+gameCard()};
+const _vs=viewStats;viewStats=function(){return wgCard()+_vs.apply(this,arguments)};
 function finishS(){
   const s=active();if(!s)return;
   if(!s.shots.length){if(confirm('Aucun tir enregistré. Supprimer cette session ?')){db.sessions=db.sessions.filter(x=>x!==s);db.activeId=null;save();release();refresh();toast('Session supprimée')}return}
@@ -1598,20 +1645,18 @@ function bestStreakAll(){let best=0;for(const s of db.sessions){let c=0;for(cons
 function homeGoals(){
   let h=`<div class="card"><div class="sh"><h3>Objectifs</h3><button data-a="tab" data-v="obj">${db.goals.length?'Gérer':'Ajouter'}</button></div>`;
   if(!db.goals.length)h+=`<p class="mut small" style="margin:0">Fixez un objectif, par exemple 75${NB}% aux lancers francs.</p>`;
-  for(const g of db.goals){
-    const st=goalStats(g),done=st.pl!=null&&st.pl>=g.target,prog=st.pl==null?0:Math.min(100,Math.round(st.pl/g.target*100));
-    h+=`<div class="br"><div class="t"><span>${esc(GSCOPE[g.scope])}${done?' ✓':''}</span><span>${st.pl==null?'–':st.pl+NB+'%'} <em>/ ${g.target}${NB}%</em></span></div><div class="b"><i style="width:${prog}%"></i></div></div>`;
-  }
-  return h+'</div>';
+  return h+'<div class="rings">'+db.goals.map(g=>{const st=goalStats(g),p=st.pl==null?0:Math.min(100,st.pl/g.target*100);
+    return `<div><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.9"/><circle class="v" cx="18" cy="18" r="15.9" stroke-dasharray="${p} 100" transform="rotate(-90 18 18)"/><text x="18" y="21">${st.pl==null?'–':st.pl+'%'}</text></svg><span>${esc(GSCOPE[g.scope])}${p>=100?' ✓':''}</span><em>/ ${g.target}%</em></div>`}).join('')+'</div></div>';
 }
 function viewHome(){
   const s=active(),all=shotsOf(db.sessions,'all'),n=all.length,m=sumShots(all);
   let h='';
   if(s){const sn=s.shots.length,sm=sumShots(s.shots);
     h+=`<button class="scard live" data-a="tab" data-v="saisie"><div class="l1"><span class="t">${s.status==='paused'?'⏸ Session en pause':'● Session en cours'}</span><span class="sc">${sm}/${sn} · ${fmtPct(sm,sn)}</span></div><div class="s">${esc(titleOf(s))} · touchez pour continuer</div></button>`;
-  }else h+=`<button class="btn pri block xl" style="margin:0 0 12px" data-a="tab" data-v="saisie">▶ Nouvelle session</button>`;
-  h+=bkCard()+`<button class="btn block" data-a="bkexport">☁️ Sauvegarder (Drive ou téléchargement)</button>`+wkCard()+dayCard()+wgCard()+heat3d()+recCard()+gameCard()+wxHomeCard();
-  if(!n)return h+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé apparaîtra ici, et votre carte de chaleur dans Suivi → Statistiques.</div>`+homeGoals();
+  }
+  h+=(bkCard()||`<button class="btn block" data-a="bkexport" style="margin:0 0 12px">☁️ Sauvegarder</button>`)+wxHomeCard();
+  const more=()=>dayCard()+recCard();
+  if(!n)return h+more()+`<div class="empty"><b>Bienvenue 🏀</b>Enregistrez vos premiers tirs : votre résumé apparaîtra ici, et votre carte de chaleur dans Suivi → Statistiques.</div>`+homeGoals();
   const w1=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(6)),'all'),w0=shotsOf(db.sessions.filter(x=>x.date>=cutoffISO(13)&&x.date<cutoffISO(6)),'all');
   let delta='';
   if(w1.length&&w0.length){const d=pct(sumShots(w1),w1.length)-pct(sumShots(w0),w0.length);delta=(d>0?'▲ +'+d:d<0?'▼ −'+Math.abs(d):'＝ 0')+' pt cette semaine ('+w1.length+' tirs)'}
@@ -1621,7 +1666,7 @@ function viewHome(){
     <div class="k"><b>${n}</b><span>tirs</span></div><div class="k"><b>${m}</b><span>réussis</span></div>
     <div class="k"><b>${ns}</b><span>session${ns>1?'s':''}</span></div><div class="k"><b>${bestStreakAll()}</b><span>meilleure série</span></div>
     ${delta?`<div class="delta">${delta}</div>`:''}</div></div></div>`;
-  h+=homeGoals();
+  h+=heat3d()+homeGoals()+more();
   return h;
 }
 function layout(){
@@ -2805,9 +2850,10 @@ const GROUPS={histo:[['histo','Historique'],['stats','Statistiques'],['bilan','B
 const groupOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].some(x=>x[0]===t))||t;
 function subNav(){const g=GROUPS[groupOf(ui.tab)];return g?`<div class="seg s3">${g.map(([v,l])=>`<button class="${ui.tab===v?'on':''}" data-a="tab" data-v="${v}">${l}</button>`).join('')}</div>`:''}
 function render(){
+  if(ui.tab!=='saisie')dropTmp();
   const s=active(),live=ui.tab==='saisie'&&!!s;
-  $('#hdr').hidden=live;$('#live').hidden=!live;$('#actions').hidden=!live;
-  if(!live)$('#hdr').innerHTML=`<h1>${TITLES[ui.tab]}</h1><button class="btn ico" data-a="gear" aria-label="Réglages">⚙</button>`;
+  $('.fab').hidden=live;$('#hdr').hidden=live;$('#live').hidden=!live;$('#actions').hidden=!live;
+  if(!live)$('#hdr').innerHTML=`<h1>${TITLES[ui.tab]}</h1>${ui.tab==='accueil'?flameBtn():''}<button class="btn ico" data-a="gear" aria-label="Réglages">⚙</button>`;
   else{
     const lv=$('#live');lv.innerHTML=liveBar(s);$('#actions').innerHTML=actionsBar(s);
     lv.className='';if(ui.flash){void lv.offsetWidth;lv.className='f-'+ui.flash}
