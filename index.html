@@ -421,9 +421,14 @@ body::before{will-change:transform;transform:translateZ(0)}
 .undo.nxt.hit::after{animation-iteration-count:4!important;will-change:auto!important}
 body::before{will-change:auto!important}
 .duel{align-items:center}.duel .nxc-b{max-height:92vh;overflow:auto;text-align:left}.duel .big{font-size:22px;font-weight:800;text-align:center;margin:8px 0}.duel .fld{display:block;margin-top:10px}
-#nav{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:0!important}#nav button{min-width:0!important;padding-left:1px!important;padding-right:1px!important;font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nav{display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:0!important}#nav button{min-width:0!important;padding-left:1px!important;padding-right:1px!important;font-size:10px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* ===== Tout à plat : aucune animation ni transition ===== */
 *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+#drp{position:fixed;inset:0;z-index:999;background:#111;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+#drp.work{background:#c2410c}
+#drp .drt{font-size:96px;font-weight:800;font-variant-numeric:tabular-nums}
+#drp .drb{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:24px}
+#drp button{min-height:52px;padding:0 18px;border-radius:26px;border:1px solid #fff6;background:#fff2;color:#fff;font-size:16px}
 </style>
 </head>
 <body>
@@ -435,6 +440,7 @@ body::before{will-change:auto!important}
     <nav id="nav" aria-label="Navigation">
       <button data-a="tab" data-v="accueil"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>Accueil</button>
       <button data-a="tab" data-v="saisie"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6c3 2.6 3 10.2 0 12.8M18.4 5.6c-3 2.6-3 10.2 0 12.8"/></svg>Tirs</button>
+      <button data-a="tab" data-v="dribble"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M5 20h14M12 15v2"/></svg>Dribble</button>
       <button data-a="tab" data-v="histo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Suivi</button>
       <button data-a="tab" data-v="match"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>Plus</button>
     </nav>
@@ -1020,6 +1026,7 @@ function startSession(){
     defType:kind==='training'&&f.defType?f.defType:null,shots:[],status:'active',elapsed:0,segStart:Date.now(),lastTick:Date.now()};
   const pl=kind==='training'&&f.plan?planById(f.plan):null;
   if(pl){s.plan={pid:pl.id,name:pl.name,idx:0,ex:JSON.parse(JSON.stringify(pl.ex))};s.ex=pl.name;s.defType=null;s.durMin=null}
+  if(f.gmode&&!s.plan)s.goal={mode:f.gmode,n:Math.max(1,parseInt(f.gn,10)||10)};
   db.sessions.push(s);db.activeId=s.id;
   if(s.defType){applyType(db.sel,s.defType,false)}
   ui.form.opp='';ui.form.place='';ui.form.note='';ui.form.dur='';ui.form.dt=0;
@@ -1037,6 +1044,7 @@ function addShot(made){
   s.lastTick=Date.now();ui.flash=made?'ok':'ko';
   buzz(made?25:[18,30,18]);save();wake();refresh();
   if(ce&&made&&exStats(s,ei).m===ce.target)notifyReached(s);
+  if(!ce&&s.goal&&(made||s.goal.mode==='t')&&goalCount(s)===s.goal.n){beep('reach');speak('Objectif atteint. Bravo.');toast('🎯 Objectif atteint !')}
 }
 /* Avec un programme, « annuler » ne touche que les tirs de l'exercice en cours, jamais ceux d'un exercice précédent. */
 function lastIdx(s){if(!s.plan)return s.shots.length-1;for(let i=s.shots.length-1;i>=0;i--)if(s.shots[i].e===s.plan.idx)return i;return -1}
@@ -1047,6 +1055,94 @@ function undoShot(){
 }
 function pauseS(){const s=active();if(!s||s.status!=='active')return;s.elapsed=elapsedMs(s);s.segStart=null;s.status='paused';save();release();refresh()}
 function resumeS(){const s=active();if(!s||s.status!=='paused')return;s.status='active';s.segStart=Date.now();s.lastTick=Date.now();save();wake();refresh()}
+/* ========== Conseils pour la prochaine séance ========== */
+const TIP_RE=/\b(il faut|faut que|faudra|je dois|je devrais|tu dois|dois|devrais|pense[rz]? (a|aux?)|oublie[rz]? pas|pas oublier|prochaine (fois|seance)|conseil|essaie|essayer|travailler|bosser|ameliorer|corriger|evite[rz]?|garde[rz]?|rester?|concentre[rz]?|plie[rz]?|plus (de|haut|vite)|moins (de|vite))\b/;
+const tipSplit=t=>String(t||'').split(/[.!?;\n]+|,? (?=(?:mais|sinon|et puis|ensuite|aussi il|il faut|je dois|je devrais|la prochaine fois|pense à)\b)/i).map(x=>x.trim().replace(/^(mais|sinon|et puis|ensuite)\s+/i,'')).filter(x=>x.length>3);
+const isTip=x=>TIP_RE.test(x.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase());
+function tipsOf(s){
+  const own=tipSplit(s.tip),kept=own.filter(isTip);
+  return [...new Set([...(kept.length?kept:own),...tipSplit(s.note).filter(isTip)])];
+}
+const tipList=t=>t.map(x=>`<div style="margin-top:6px">• ${esc(x.charAt(0).toUpperCase()+x.slice(1))}</div>`).join('');
+function tipRecall(){
+  const last=db.sessions.filter(s=>s.status==='done'&&tipsOf(s).length).sort((a,b)=>b.createdAt-a.createdAt)[0];
+  return last?`<div class="card"><b>🎯 Tes conseils pour cette séance</b>${tipList(tipsOf(last))}<p class="mut small" style="margin:8px 0 0">Notés le ${fmtDate(last.date)}</p></div>`:'';
+}
+function tipCard(s){
+  return `<div class="card"><label class="fld"><span><b>🎯 Conseil pour la prochaine séance</b></span><textarea data-c="sf" data-id="${s.id}" data-k="tip" rows="3" placeholder="Parle avec le 🎤 du clavier ou écris">${esc(s.tip||'')}</textarea></label><p class="mut small" style="margin:4px 0">Retenu pour la prochaine fois :</p><div id="tipout">${tipList(tipsOf(s))||'<span class="mut small">Rien pour le moment.</span>'}</div></div>`;
+}
+/* ========== Dribble ========== */
+const DR_BASE=[['Dribble main droite',30,15,3],['Dribble main gauche',30,15,3],['Crossover',30,15,3],['Entre les jambes',30,20,3],['Dans le dos',30,20,3]];
+const drills=()=>db.drills||(db.drills=DR_BASE.map(([n,w,r,k],i)=>({id:'d'+i,n,w,r,k})));
+const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+function viewDribble(){
+  const d=new Date();d.setDate(d.getDate()-6);const from=isoOf(d);
+  const week=(db.dlog||[]).filter(x=>x.pid===db.pid&&x.d>=from).reduce((a,x)=>a+x.sec,0);
+  return `<div class="card"><b>⏱ ${Math.round(week/60)} min de dribble</b><div class="mut small">sur les 7 derniers jours</div></div>
+  <button class="btn pri block xl" data-dr="all">▶ Tout enchaîner</button>
+  ${drills().map((e,i)=>`<div class="card"><b>${esc(e.n)}</b><div class="mut small">${e.k} × ${e.w} s · repos ${e.r} s</div><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="go" data-i="${i}">▶ Lancer</button><button data-dr="edit" data-i="${i}">Modifier</button><button data-dr="del" data-i="${i}">Supprimer</button></div></div>`).join('')}
+  <button class="btn block" data-dr="add">＋ Nouvel exercice</button>`;
+}
+function drEdit(i){
+  const e=i==null?{n:'',w:30,r:15,k:3}:drills()[i];
+  const n=prompt('Nom de l’exercice',e.n);if(!n||!n.trim())return;
+  const num=(q,v,min)=>{const x=prompt(q,v);return x===null?null:Math.max(min,parseInt(x,10)||v)};
+  const w=num('Durée de travail (secondes)',e.w,5);if(w===null)return;
+  const r=num('Repos (secondes)',e.r,0);if(r===null)return;
+  const k=num('Nombre de séries',e.k,1);if(k===null)return;
+  const o={id:e.id||uid(),n:n.trim(),w,r,k};
+  if(i==null)drills().push(o);else drills()[i]=o;
+  save();refresh();
+}
+let DR=null;
+function drStart(list){
+  if(!list.length)return;
+  const q=[{t:'Prépare-toi',s:5,n:list[0].n}];
+  list.forEach((e,i)=>{for(let k=1;k<=e.k;k++){q.push({t:e.n,s:e.w,work:1,n:'Série '+k+' / '+e.k});const nx=k<e.k?e:list[i+1];if(nx&&e.r)q.push({t:'Repos',s:e.r,n:'Ensuite : '+nx.n})}});
+  const el=document.createElement('div');el.id='drp';document.body.appendChild(el);
+  DR={q,i:-1,el,done:0,pause:false};drNext();DR.timer=setInterval(drTick,200);wake();
+}
+function drNext(){
+  DR.i++;const p=DR.q[DR.i];if(!p){drStop(true);return}
+  DR.left=p.s*1000;DR.last=Date.now();DR.shown=null;
+  beep(p.work?'reach':'next');speak(p.work?p.t:p.t+'. '+p.n);drDraw();
+}
+function drTick(){
+  if(!DR)return;const now=Date.now(),dt=now-DR.last;DR.last=now;
+  if(DR.pause||document.hidden)return;
+  wake();const p=DR.q[DR.i],used=Math.min(dt,DR.left);DR.left-=dt;if(p.work)DR.done+=used;
+  if(DR.left<=0){drNext();return}
+  const sec=Math.ceil(DR.left/1000);if(sec!==DR.shown){if(sec<=3)beep('tick');drDraw()}
+}
+function drDraw(){
+  const p=DR.q[DR.i],sec=Math.ceil(DR.left/1000);DR.shown=sec;
+  DR.el.className=p.work?'work':'';
+  DR.el.innerHTML=`<h2>${esc(p.t)}</h2><div class="drt">${mmss(sec)}</div><p>${esc(p.n)}</p><div class="drb"><button data-dr="pause">${DR.pause?'▶ Reprendre':'⏸ Pause'}</button><button data-dr="skip">⏭ Passer</button><button data-dr="stop">■ Arrêter</button></div>`;
+}
+function drStop(end){
+  if(!DR)return;clearInterval(DR.timer);const sec=Math.round(DR.done/1000);DR.el.remove();DR=null;
+  if(!db.activeId)release();
+  if(sec){(db.dlog=db.dlog||[]).push({pid:db.pid,d:todayISO(),sec});save()}
+  if(end){speak('Terminé. Bravo.');toast('Dribble terminé ✓ '+mmss(sec))}
+  refresh();
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-dr]');if(!b)return;const a=b.dataset.dr,i=+b.dataset.i;
+  if(a==='all')drStart(drills());
+  else if(a==='go')drStart([drills()[i]]);
+  else if(a==='add')drEdit(null);
+  else if(a==='edit')drEdit(i);
+  else if(a==='del'){if(confirm('Supprimer « '+drills()[i].n+' » ?')){drills().splice(i,1);save();refresh()}}
+  else if(a==='pause'){DR.pause=!DR.pause;drDraw()}
+  else if(a==='skip')drNext();
+  else if(a==='stop')drStop(false);
+});
+/* ========== Objectif de séance : en marquer N ou en tirer N ========== */
+const goalCount=s=>s.goal.mode==='m'?sumShots(s.shots):s.shots.length;
+function goalBar(s){
+  if(!s.goal||s.plan)return '';const v=goalCount(s),n=s.goal.n;
+  return `<div class="card" style="text-align:center"><b>🎯 ${s.goal.mode==='m'?'En marquer':'En tirer'} ${n}</b><div style="font-size:34px;font-weight:800">${v} / ${n}</div><div class="mut small">${v>=n?'Objectif atteint ✓':'Encore '+(n-v)}</div></div>`;
+}
 function finishS(){
   const s=active();if(!s)return;
   if(!s.shots.length){if(confirm('Aucun tir enregistré. Supprimer cette session ?')){db.sessions=db.sessions.filter(x=>x!==s);db.activeId=null;save();release();refresh();toast('Session supprimée')}return}
@@ -1157,9 +1253,12 @@ function startView(){
       <datalist id="exl">${ex.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>
       <label class="fld"><span>Durée en minutes (optionnel)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="dur" value="${esc(f.dur)}" placeholder="Sinon : chronomètre"></label>
       <label class="fld"><span>Type de tir de l'exercice (optionnel)</span><select data-c="form" data-k="defType"><option value="">Non précisé</option>${types}</select></label>`}`}
+    <label class="fld"><span>Objectif de la séance</span><select data-c="form" data-k="gmode"><option value="">Libre</option><option value="m"${f.gmode==='m'?' selected':''}>En marquer</option><option value="t"${f.gmode==='t'?' selected':''}>En tirer</option></select></label>
+    <label class="fld"><span>Combien ? (si objectif)</span><input type="number" inputmode="numeric" min="1" data-c="form" data-k="gn" value="${esc(f.gn||10)}"></label>
     <label class="fld"><span>Note (optionnel)</span><textarea data-c="form" data-k="note" rows="2">${esc(f.note)}</textarea></label>
     <label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${db.settings.detailed?'checked':''}><i></i></span></label>
     ${SR?`<label class="row"><span><b>🎤 Commande vocale</b><br><small class="mut">Dites « marqué » ou « raté » (écouteurs conseillés)</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="voice" ${db.settings.voice?'checked':''}><i></i></span></label>`:''}
+    ${tipRecall()}
     <button class="btn pri block xl" data-a="start">▶ Commencer la session</button>
   </div>
   ${all.length?`<div class="card mut" style="text-align:center">Au total : <b style="color:var(--text)">${m}/${all.length}</b> – ${fmtPct(m,all.length)} · ${db.sessions.length} session${db.sessions.length>1?'s':''}</div>`:''}`;
@@ -1173,7 +1272,7 @@ function detailCard(){
 }
 function liveMain(s){
   const det=db.settings.detailed;
-  return `${s.plan?`<div class="card mut small">📋 Programme : <b style="color:var(--text)">${esc(s.plan.name)}</b> · chaque tir est rangé dans l’exercice en cours (type et zone automatiques).</div>`:''}<div class="card"${s.plan?' hidden':''}><label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${det?'checked':''}><i></i></span></label></div>
+  return `${goalBar(s)}${s.shots.length?'':tipRecall()}${s.plan?`<div class="card mut small">📋 Programme : <b style="color:var(--text)">${esc(s.plan.name)}</b> · chaque tir est rangé dans l’exercice en cours (type et zone automatiques).</div>`:''}<div class="card"${s.plan?' hidden':''}><label class="row"><span><b>Mode détaillé</b><br><small class="mut">Type, zone et situation de chaque tir</small></span><span class="sw"><input type="checkbox" data-c="set" data-k="detailed" ${det?'checked':''}><i></i></span></label></div>
   ${voiceCard()}
   ${det&&!s.plan?detailCard():''}
   ${s.note?`<div class="card mut small">📝 ${esc(s.note)}</div>`:''}
@@ -1454,6 +1553,7 @@ function sheetHTML(o){
     const types=Object.keys(TYPES).map(k=>`<option value="${k}"${s.defType===k?' selected':''}>${TYPES[k]}</option>`).join('');
     return `<div class="ph"><h2>${esc(titleOf(s))}</h2>${closeBtn()}</div>
     <div class="card" style="text-align:center"><div style="font-size:40px;font-weight:800">${m}/${n} – ${fmtPct(m,n)}</div><div class="mut small">${fmtDate(s.date)}${s.loc?(s.loc==='int'?' · 🏠 intérieur':' · 🌳 extérieur'):''}${d?' · '+d+' min':''}</div></div>
+    ${isAct?'':tipCard(s)}
     ${rpSessCard(s)}
     ${s.plan?`<div class="card"><h3>Programme : ${esc(s.plan.name)}</h3>${s.plan.ex.map((e,i)=>{const st=exStats(s,i);return `<div class="br"><div class="t"><span>${i+1}. ${esc(exFull(e))}</span><span>${st.m}/${e.target} <em>(${fmtPct(st.m,st.n)})</em></span></div><div class="b"><i style="width:${Math.min(100,Math.round(100*st.m/e.target))}%"></i></div></div>`}).join('')}</div>`:''}
     <div class="card"><h3>Tirs (touchez pour modifier)</h3>${n?`<div class="dots wrap">${dots}</div>`:'<p class="mut small">Aucun tir.</p>'}
@@ -2493,7 +2593,7 @@ function plManage(){
 const _vhome=viewHome;viewHome=function(){return (window.__memStore?'<div class="card"><b>ℹ️ Mode aperçu</b><p class="small mut" style="margin:4px 0 0">Ce navigateur isole la page : vos données ne sont pas enregistrées et la voix est indisponible. Ouvrez l’appli depuis son adresse ou son icône pour un usage normal.</p></div>':'')+plRow()+feelWarn()+tnDue()+_vhome()};
 const _vstats=viewStats;viewStats=function(){return recapCard()+testCard()+_vstats()+progCard()};
 const _vobj=viewObj;viewObj=function(){return _vobj()+plManage()+libCard()+trashCard()};
-const TITLES={match:'Matchs',accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
+const TITLES={dribble:'Dribble',match:'Matchs',accueil:'Accueil',saisie:'Nouvelle session',histo:'Historique',stats:'Statistiques',meteo:'Météo',obj:'Objectifs'};
 const GROUPS={histo:[['histo','Historique'],['stats','Statistiques']],match:[['match','Matchs'],['obj','Objectifs'],['meteo','Météo']]};
 const groupOf=t=>Object.keys(GROUPS).find(k=>GROUPS[k].some(x=>x[0]===t))||t;
 function subNav(){const g=GROUPS[groupOf(ui.tab)];return g?`<div class="seg s3">${g.map(([v,l])=>`<button class="${ui.tab===v?'on':''}" data-a="tab" data-v="${v}">${l}</button>`).join('')}</div>`:''}
@@ -2508,7 +2608,7 @@ function render(){
   }
   ui.flash=null;
   const main=$('#main'),st=main.scrollTop;
-  main.innerHTML=subNav()+(ui.tab==='accueil'?viewHome():ui.tab==='saisie'?(s?liveMain(s):startView()):ui.tab==='histo'?viewHisto():ui.tab==='stats'?viewStats():ui.tab==='meteo'?viewMeteo():ui.tab==='match'?viewMatch():viewObj());
+  main.innerHTML=subNav()+(ui.tab==='dribble'?viewDribble():ui.tab==='accueil'?viewHome():ui.tab==='saisie'?(s?liveMain(s):startView()):ui.tab==='histo'?viewHisto():ui.tab==='stats'?viewStats():ui.tab==='meteo'?viewMeteo():ui.tab==='match'?viewMatch():viewObj());
   main.scrollTop=ui.lastTab===ui.tab?st:0;ui.lastTab=ui.tab;
   document.querySelectorAll('#nav button').forEach(b=>{const on=b.dataset.v===groupOf(ui.tab);b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   if((s&&s.status==='active')||clockRunning())wake();else release();
@@ -2754,7 +2854,8 @@ const C={
     if(k==='date'&&!v)return;
     if(k==='durMin')v=v===''?null:Math.max(1,parseInt(v,10)||1);
     if(k==='defType')v=v||null;
-    s[k]=v;save()},
+    s[k]=v;save();
+    const out=document.getElementById('tipout');if(out&&(k==='tip'||k==='note'))out.innerHTML=tipList(tipsOf(s))||'<span class="mut small">Rien pour le moment.</span>'},
   gf(el){const o=topSheet();if(!o)return;o[el.dataset.k]=el.value},
   tdt(el){ui.tdt=el.value},
   tmf(el){ui[el.dataset.k]=el.value},
