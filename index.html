@@ -437,7 +437,7 @@ body::before{will-change:auto!important}
 .flm{position:relative;width:88px;height:96px;margin:0 auto;text-align:center}.flm span{font-size:80px;line-height:96px}.flm b{position:absolute;left:0;right:0;top:46px;font-size:22px;color:#fff;text-shadow:0 1px 4px #000}
 .rings{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}.rings svg{width:100%;max-width:92px}.rings circle{fill:none;stroke:#8884;stroke-width:3}.rings .v{stroke:#ea580c;stroke-linecap:round}.rings text{font-size:8px;font-weight:800;text-anchor:middle;fill:currentColor}.rings span,.rings em{display:block;font-size:12px}
 .h3d{touch-action:auto;filter:drop-shadow(0 18px 16px #0007)}.h3d .bars i{box-shadow:inset -5px 0 #0004,0 0 14px #0006}</style>
-<style>.fab{right:auto;left:12px}.fab[hidden]{display:none}#main{padding-bottom:90px}
+<style>.fab{left:auto;right:12px}.fab[hidden]{display:none}#main{padding-bottom:90px}
 button.flm{width:40px;height:44px;border:0;background:none;padding:0;flex:none}button.flm span{display:block;font-size:36px;line-height:44px}button.flm b{top:17px;font-size:13px;line-height:20px}
 #fld{position:fixed;inset:0;z-index:900;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px}#fld .card{width:100%;max-width:340px;background:#fff;color:#111}#fld .mut{color:#555}</style>
 </head>
@@ -1175,12 +1175,7 @@ function recs(){const r={row:0,pc:0,max:0};for(const s of db.sessions){if(s.stat
 function streak(){const D=new Set(db.sessions.filter(s=>s.shots.length).map(s=>s.date).concat((db.dlog||[]).filter(x=>x.pid===db.pid).map(x=>x.d)));const d=new Date();if(!D.has(isoOf(d)))d.setDate(d.getDate()-1);let n=0;while(D.has(isoOf(d))){n++;d.setDate(d.getDate()-1)}return n}
 const flame=n=>`<div class="flm" style="filter:${n?`saturate(${Math.min(2,.6+n/7)}) drop-shadow(0 0 ${Math.min(26,4+n*2)}px #ff6a00)`:'grayscale(1) opacity(.5)'}" aria-label="${n} jours d’affilée"><span>🔥</span><b>${n}</b></div>`;
 const recCard=()=>{const r=recs();return `<div class="card"><b>🏆 Records</b><p class="small" style="margin:8px 0">🏆 Série : ${r.row} · Réussite : ${r.pc} % · Plus grosse séance : ${r.max} tirs</p><button class="btn block" data-dr="weak">🎯 Travailler mon point faible</button><button class="btn block" data-dr="ft">😤 Lancers francs : 5 d’affilée</button></div>`};
-function heat3d(){
-  const sh=shotsOf(db.sessions,'all');if(!sh.length)return '';
-  const a=agg(sh,x=>x.z||'none');const max=Math.max(1,...Object.keys(a).filter(k=>k!=='none').map(k=>a[k].n));
-  const bars=Object.keys(a).filter(k=>a[k].n&&(LBL[k]||k==='ft')).map(k=>{const L=LBL[k]||[150,96],p=pct(a[k].m,a[k].n);return `<i style="left:${L[0]/3}%;top:${(L[1]-6)/2.1}%;height:${14+60*a[k].n/max}px;background:${heatGlow(p).c}"><b>${Math.round(p)}%</b></i>`}).join('');
-  return `<div class="h3d"><div class="plane">${heatCard('Carte de chaleur 3D',sh)}</div><div class="bars">${bars}</div></div>`;
-}
+function heat3d(){const sh=shotsOf(db.sessions,'all');return sh.length?heatCard('Carte de chaleur',sh):''}
 const _fin=finishS;finishS=function(){const b=recs();_fin.apply(this,arguments);const n=recs();if((b.row&&n.row>b.row)||(b.pc&&n.pc>b.pc)||(b.max&&n.max>b.max)){toast('🏆 Nouveau record ! 🎉');speak('Nouveau record')}};
 const routines=()=>db.routines||(db.routines=[]);
 const _vd=viewDribble;viewDribble=()=>_vd()+`<button class="btn block" data-gm="react">🎲 Dribble réaction</button><h3>Mes routines</h3>${routines().map((r,i)=>`<div class="card"><b>${esc(r.n)}</b><div class="seg s3" style="margin:8px 0 0"><button class="on" data-dr="rgo" data-i="${i}">▶ Lancer</button><button data-dr="rdel" data-i="${i}">Supprimer</button></div></div>`).join('')}<button class="btn block" data-dr="radd">＋ Nouvelle routine (dribble, puis tirs)</button>`;
