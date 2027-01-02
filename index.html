@@ -440,6 +440,7 @@ body::before{will-change:auto!important}
 <style>.fab{left:auto;right:12px}.fab[hidden]{display:none}#main{padding-bottom:90px}
 button.flm{width:40px;height:44px;border:0;background:none;padding:0;flex:none}button.flm span{display:block;font-size:36px;line-height:44px}button.flm b{top:17px;font-size:13px;line-height:20px}
 #fld{position:fixed;inset:0;z-index:900;background:#0008;display:flex;align-items:center;justify-content:center;padding:20px}#fld .card{width:100%;max-width:340px;background:#fff;color:#111}#fld .mut{color:#555}</style>
+<style>#lib{position:fixed;inset:0;z-index:800;overflow:auto;background:#f4f4f6;color:#111;padding:calc(16px + env(safe-area-inset-top,0px)) 16px 40px}#lib .btn{margin-bottom:8px;color:#111}#lib .btn.pri{color:#fff}@media (prefers-color-scheme:dark){#lib{background:#111;color:#fff}#lib .btn{color:inherit}}</style>
 </head>
 <body><div id="spl" onclick="this.remove()"><span>🏀</span>Mes tirs<u><i></i></u><small>Chargement…</small></div><script>setTimeout(()=>{const x=document.getElementById('spl');if(x)x.remove()},2900)</script>
 <div id="app">
@@ -490,10 +491,10 @@ let tt;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add
 
 /* ========== Constantes ========== */
 const TYPES={ft:'Lancer franc','2':'2 points','3':'3 points',layup:'Layup',mid:'Mi-distance'};
-const ZONES={paint:'Raquette',ft:'Lancer franc',mid_l:'Mi-distance gauche',mid_c:'Mi-distance centre',mid_r:'Mi-distance droite',corner_l:'Corner gauche',corner_r:'Corner droit',wing_l:'3 pts aile gauche',axis:'3 pts axe',wing_r:'3 pts aile droite'};
+const ZONES={paint:'Raquette',ft:'Lancer franc',mid_l:'Mi-distance gauche',mid_c:'Mi-distance centre',mid_r:'Mi-distance droite',mid_wl:'Mi-distance aile gauche',mid_wr:'Mi-distance aile droite',corner_l:'Corner gauche',corner_r:'Corner droit',wing_l:'3 pts aile gauche',axis:'3 pts axe',wing_r:'3 pts aile droite'};
 const SITS={arret:'Tir arrêté',mvt:'En mouvement',press:'Sous pression',passe:'Sur passe',dribble:'Après dribble'};
-const ZT={ft:['ft'],paint:['2','layup'],mid_l:['2','mid'],mid_c:['2','mid'],mid_r:['2','mid'],corner_l:['3'],corner_r:['3'],wing_l:['3'],axis:['3'],wing_r:['3']};
-const LBL={paint:[150,52],ft:[150,96],mid_l:[78,80],mid_c:[150,128],mid_r:[222,80],corner_l:[22,56],corner_r:[278,56],wing_l:[45,160],axis:[150,185],wing_r:[255,160]};
+const ZT={ft:['ft'],paint:['2','layup'],mid_l:['2','mid'],mid_c:['2','mid'],mid_r:['2','mid'],mid_wl:['2','mid'],mid_wr:['2','mid'],corner_l:['3'],corner_r:['3'],wing_l:['3'],axis:['3'],wing_r:['3']};
+const LBL={paint:[150,52],ft:[150,96],mid_l:[70,60],mid_c:[150,128],mid_r:[230,60],mid_wl:[92,111],mid_wr:[208,111],corner_l:[22,56],corner_r:[278,56],wing_l:[45,160],axis:[150,185],wing_r:[255,160]};
 const GSCOPE=Object.assign({all:'Global'},TYPES);
 
 /* ========== Données ========== */
@@ -1391,6 +1392,26 @@ document.addEventListener('click',e=>{
 });
 const _sv=startView;startView=function(){return _sv.apply(this,arguments)+gameCard()};
 const _vs=viewStats;viewStats=function(){return wgCard()+_vs.apply(this,arguments)};
+/* ========== Bibliothèque de dribbles ========== (* = possible avec 2 ballons) */
+const DLIB={'Mes dribbles de base':['Pound dribble*','Cross*','Crossover','Figure 8','Figure 8 inversé','Dribbles bas rapides*','Hésitation (hesi)','In and out','Between inversé (de l’arrière vers l’avant)','Between the legs*','Behind the back','Retreat dribble','Stop and go (hésitation)','Crossover tap + between tap','Paced between : attaque forte, retour lent','Combo 4 crossovers, jab, puis between avant et arrière','Between en mouvement (step through, jab)','In and out + floater','Creative combo (libre)'],
+'Autres dribbles':['V dribble*','Push-pull avant-arrière*','Push-pull latéral*','Pocket dribble','Machine gun','Spider dribble','Scissors (ciseaux)','Wraps jambes et taille','Double crossover','Behind + crossover','Between + behind','Hang dribble','Snatch back','Step back dribble','Shamgod','Spin move','Half spin','Speed dribble','Changement de rythme','Drop crossover']};
+function libOpen(pick){
+  let el=document.getElementById('lib');if(!el){el=document.createElement('div');el.id='lib';document.body.appendChild(el)}
+  if(!pick){el.innerHTML='<button class="btn block" data-lb="x">✕ Fermer</button>'+Object.entries(DLIB).map(([t,l])=>`<h3>${t}</h3>`+l.map(m=>`<button class="btn block" data-lb="p" data-m="${esc(m)}">${esc(m.replace('*',''))}</button>`).join('')).join('');return}
+  const two=pick.endsWith('*'),sel=(id,l,v)=>`<label class="fld"><span>${l}</span><select id="${id}">${v.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>`,num=(id,l,v)=>`<label class="fld"><span>${l}</span><input id="${id}" type="number" inputmode="numeric" value="${v}"></label>`;
+  el.innerHTML=`<h3>${esc(pick.replace('*',''))}</h3>`+sel('lbm','Position',[['stationnaire','Stationnaire'],['en mouvement','En mouvement']])+sel('lbb','Ballons',two?[[1,'1 ballon'],[2,'2 ballons']]:[[1,'1 ballon']])+sel('lbt','Balle de tennis (option)',[['','Sans'],['rebond au sol','Rebond au sol'],['lancer en l’air','Lancer en l’air'],['changement de main','Changement de main']])+num('lbw','Travail (secondes)',30)+num('lbr','Repos (secondes)',15)+num('lbk','Séries',3)+`<button class="btn pri block" data-lb="add" data-m="${esc(pick)}">＋ Ajouter à mes exercices</button><button class="btn block" data-lb="back">← Retour</button>`;
+}
+document.addEventListener('click',ev=>{
+  const b=ev.target.closest('[data-lb]');if(!b)return;const a=b.dataset.lb;
+  if(a==='open'||a==='back')libOpen();
+  else if(a==='p')libOpen(b.dataset.m);
+  else if(a==='x')document.getElementById('lib').remove();
+  else{const v=id=>document.getElementById(id).value,n=(id,min,d)=>{const x=parseInt(v(id),10);return x>=min?x:d},t=v('lbt'),two=v('lbb')==='2';
+    if(t&&two){toast('La balle de tennis se fait avec 1 seul ballon');return}
+    drills().push({id:uid(),n:[b.dataset.m.replace('*',''),v('lbm'),two?'2 ballons':'1 ballon',t&&'tennis : '+t].filter(Boolean).join(' · '),w:n('lbw',5,30),r:n('lbr',0,15),k:n('lbk',1,3)});
+    save();refresh();toast('Ajouté à tes exercices ✓');libOpen()}
+});
+const _vd2=viewDribble;viewDribble=()=>'<button class="btn pri block xl" data-lb="open">📚 Tous les dribbles</button>'+_vd2();
 function finishS(){
   const s=active();if(!s)return;
   if(!s.shots.length){if(confirm('Aucun tir enregistré. Supprimer cette session ?')){db.sessions=db.sessions.filter(x=>x!==s);db.activeId=null;save();release();refresh();toast('Session supprimée')}return}
@@ -1422,7 +1443,7 @@ function courtSVG(o){
   const R=125,cy=34+Math.sqrt(R*R-105*105);
   const P=(g,r)=>{const a=g*Math.PI/180;return[150+r*Math.sin(a),34+r*Math.cos(a)]};
   const f=n=>n.toFixed(1);
-  const QL=P(-25,R),QR=P(25,R),W1=P(-90,600),W2=P(-25,600),W3=P(25,600),W4=P(90,600);
+  const QL=P(-25,R),QR=P(25,R),W1=P(-90,600),W2=P(-25,600),W3=P(25,600),W4=P(90,600),ML=P(-50,R),MR=P(50,R);
   const cyS=f(cy);
   const shapes=[
     ['wing_l',`M150,34L${f(W1[0])},${f(W1[1])}L${f(W2[0])},${f(W2[1])}Z`],
@@ -1430,9 +1451,11 @@ function courtSVG(o){
     ['wing_r',`M150,34L${f(W3[0])},${f(W3[1])}L${f(W4[0])},${f(W4[1])}Z`],
     ['corner_l',`M0,6H45V${cyS}H0Z`],
     ['corner_r',`M255,6H300V${cyS}H255Z`],
-    ['mid_l',`M45,6V${cyS}A${R},${R} 0 0 0 ${f(QL[0])},${f(QL[1])}L150,34V6Z`],
+    ['mid_l',`M45,6V${cyS}A${R},${R} 0 0 0 ${f(ML[0])},${f(ML[1])}L150,34V6Z`],
+    ['mid_wl',`M150,34L${f(ML[0])},${f(ML[1])}A${R},${R} 0 0 0 ${f(QL[0])},${f(QL[1])}Z`],
+    ['mid_wr',`M150,34L${f(MR[0])},${f(MR[1])}A${R},${R} 0 0 1 ${f(QR[0])},${f(QR[1])}Z`],
     ['mid_c',`M${f(QL[0])},${f(QL[1])}A${R},${R} 0 0 0 ${f(QR[0])},${f(QR[1])}L150,34Z`],
-    ['mid_r',`M255,6V${cyS}A${R},${R} 0 0 1 ${f(QR[0])},${f(QR[1])}L150,34V6Z`],
+    ['mid_r',`M255,6V${cyS}A${R},${R} 0 0 1 ${f(MR[0])},${f(MR[1])}L150,34V6Z`],
     ['paint','M108,6H192V96H108Z']
   ];
   const attrs=id=>{
@@ -2587,16 +2610,16 @@ function progCard(){
   return h;
 }
 /* ===== Bibliothèque d'exercices prêts à l'emploi ===== */
-const TZ={paint:'2',mid_l:'2',mid_c:'2',mid_r:'2',corner_l:'3',corner_r:'3',wing_l:'3',axis:'3',wing_r:'3',ft:'ft'};
+const TZ={paint:'2',mid_l:'2',mid_c:'2',mid_r:'2',mid_wl:'2',mid_wr:'2',corner_l:'3',corner_r:'3',wing_l:'3',axis:'3',wing_r:'3',ft:'ft'};
 const X=(z,t,nm)=>({zone:z,ty:TZ[z],sit:'',target:t,name:nm||''});
 const LIB=[
   {n:'Lancers francs – séries de 10',lv:'Débutant',d:'3 séries de 10 réussis, même routine à chaque lancer.',ex:[X('ft',10,'Série 1'),X('ft',10,'Série 2'),X('ft',10,'Série 3')]},
   {n:'Lancers francs d’affilée',lv:'Intermédiaire',d:'Réussir 5 lancers de suite, sans rater.',ex:[Object.assign(X('ft',5),{row:true})]},
   {n:'Finitions près du panier',lv:'Débutant',d:'Main forte puis main faible sous le panier.',ex:[X('paint',10,'Main forte'),X('paint',10,'Main faible')]},
-  {n:'Tour du monde à 2 points',lv:'Débutant',d:'5 réussis à chaque zone de mi-distance.',ex:[X('mid_l',5),X('mid_c',5),X('mid_r',5),X('paint',5)]},
+  {n:'Tour du monde à 2 points',lv:'Débutant',d:'5 réussis à chaque zone de mi-distance.',ex:[X('mid_l',5),X('mid_wl',5),X('mid_c',5),X('mid_wr',5),X('mid_r',5),X('paint',5)]},
   {n:'5 spots à 3 points',lv:'Intermédiaire',d:'5 réussis depuis chaque spot à 3 points.',ex:[X('corner_l',5),X('wing_l',5),X('axis',5),X('wing_r',5),X('corner_r',5)]},
   {n:'Séance complète',lv:'Intermédiaire',d:'Lancers, mi-distance puis 3 points.',ex:[X('ft',10),X('mid_l',5),X('mid_c',5),X('mid_r',5),X('wing_l',5),X('axis',5),X('wing_r',5)]},
-  {n:'Tour du monde complet',lv:'Confirmé',d:'8 réussis dans chacune des 10 zones.',ex:Object.keys(TZ).map(z=>X(z,8))}
+  {n:'Tour du monde complet',lv:'Confirmé',d:'8 réussis dans chacune des 12 zones.',ex:Object.keys(TZ).map(z=>X(z,8))}
 ];
 function libCard(){
   return `<div class="card"><h3>📚 Exercices prêts à l’emploi</h3><p class="mut small" style="margin:0 0 8px">Ajoutez un programme en un geste, puis lancez-le depuis une nouvelle session.</p>`
